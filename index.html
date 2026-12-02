@@ -1,0 +1,2790 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="공정 로테이션" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>공정 로테이션 관리표</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      overflow-x: hidden;
+    }
+    button:active { transform: scale(0.97); }
+    .bg-hatch {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #e2e8f0,
+        #e2e8f0 6px,
+        #f8fafc 6px,
+        #f8fafc 12px
+      );
+    }
+    /* 스크롤바 깔끔하게 처리 */
+    ::-webkit-scrollbar { height: 6px; width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen pb-10">
+
+  <!-- ==================== 1. 상단 고정 헤더 ==================== -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shrink-0 shadow-inner">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-extrabold tracking-tight truncate">공정 로테이션 관리표</h1>
+          <p id="brandSubText" class="text-[11px] text-slate-300 truncate">9인 · 9공정 · 4타임 · 홀/짝 분리 순환</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <button id="btnOpenSettings" type="button" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold text-white flex items-center justify-center gap-1.5">
+          ⚙️ 명단·공정 편집
+        </button>
+        <button id="btnCopyKakao" type="button" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-xs font-extrabold text-slate-950 flex items-center justify-center gap-1.5">
+          📋 카톡 공유 복사
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 2. 메인 컨테이너 ==================== -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-5 pt-3.5 flex flex-col gap-3">
+
+    <!-- 날짜 · 2교대 · 3단 근무유형 · 순번 수동조절 카드 -->
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <button id="btnPrevDay" type="button" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center shrink-0" aria-label="이전 날짜">◀</button>
+          <button id="btnToggleCal" type="button" class="flex-1 min-h-[40px] px-2.5 py-1.5 rounded-xl hover:bg-slate-50 flex items-center justify-center gap-2 flex-wrap">
+            <span id="displayDateText" class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight"></span>
+            <span id="displayShiftBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold border"></span>
+            <span id="calArrow" class="text-[11px] text-slate-400">▼</span>
+          </button>
+          <button id="btnNextDay" type="button" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center shrink-0" aria-label="다음 날짜">▶</button>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btnJumpToday" type="button" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-white">오늘</button>
+          <button id="btnJumpBase" type="button" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">기준일 (11/30)</button>
+          <input id="nativeDatePicker" type="date" class="flex-1 sm:flex-none min-w-[130px] px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800" />
+        </div>
+      </div>
+
+      <!-- 접이식 달력 -->
+      <div id="calendarDrawer" class="hidden bg-slate-50 border-b border-slate-200 p-3.5">
+        <div class="max-w-md mx-auto">
+          <div class="flex items-center justify-between mb-2">
+            <button id="btnCalPrev" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-xs">◀</button>
+            <strong id="calMonthTitle" class="text-sm font-extrabold text-slate-800"></strong>
+            <button id="btnCalNext" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-xs">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-extrabold mb-1">
+            <div class="text-rose-600 py-1">일</div>
+            <div class="text-slate-500 py-1">월</div>
+            <div class="text-slate-500 py-1">화</div>
+            <div class="text-slate-500 py-1">수</div>
+            <div class="text-slate-500 py-1">목</div>
+            <div class="text-slate-500 py-1">금</div>
+            <div class="text-amber-600 py-1">토</div>
+          </div>
+          <div id="calGrid" class="grid grid-cols-7 gap-1 text-center"></div>
+          <div class="mt-2.5 text-[11px] text-slate-500 flex flex-wrap justify-center gap-3 font-semibold">
+            <span>● 파랑: 정규</span>
+            <span>● 주황: 특근</span>
+            <span>● 빨강: 휴무</span>
+            <span>● 보라테두리: 편집됨</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 근무유형 3단전환 + 순번 조절 + 공정 고정·임시변경 -->
+      <div id="dayControlBar" class="p-3 sm:p-3.5 bg-slate-50 flex flex-col gap-2.5"></div>
+    </section>
+
+    <!-- 당일 편집 요약 배너 -->
+    <section id="editSummaryBanner" class="hidden"></section>
+
+    <!-- 결원 / 대기 인원 경고 배너 -->
+    <section id="warningBanners" class="hidden flex flex-col gap-2"></section>
+
+    <!-- 편집 항목 색상 범례 -->
+    <section class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <button id="btnToggleLegend" type="button" class="w-full px-3.5 py-2.5 bg-slate-50 flex items-center justify-between text-xs font-extrabold text-slate-700">
+        <span>🎨 편집 항목 색상 안내 (범례 보기)</span>
+        <span id="legendArrow">▼</span>
+      </button>
+      <div id="legendBody" class="hidden p-3 border-t border-slate-200 flex flex-wrap gap-1.5 text-[11px] font-extrabold">
+        <span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-500">임시공정 (예: 스팀→포장)</span>
+        <span class="px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-500">🔒 공정 고정</span>
+        <span class="px-2 py-0.5 rounded-md bg-hatch text-slate-700 border border-slate-500">⛔ 미가동 공정</span>
+        <span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-500">⇄ 맞교대 / ✏️ 타임 수정</span>
+        <span class="px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-500">결원 / 조퇴</span>
+        <span class="px-2 py-0.5 rounded-md bg-pink-50 text-pink-700 border border-pink-500">대체 투입</span>
+        <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-500">↪ 고정으로 인한 자동이동</span>
+        <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-500">★ 새 기준일·유형·순번조절</span>
+      </div>
+    </section>
+
+    <!-- 내 순서 빠르게 찾기 -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-3 sm:p-3.5 shadow-sm">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <strong class="text-xs font-extrabold text-slate-800">내 순서 빠르게 찾기</strong>
+          <span class="text-[11px] text-slate-500 font-semibold">(1타임 공정순 · 색상 테두리 = 당일 변경 적용됨)</span>
+        </div>
+        <button id="btnClearHighlight" type="button" class="hidden px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-extrabold">
+          강조 해제 ✕
+        </button>
+      </div>
+      <div id="workerChips" class="flex flex-wrap gap-1.5"></div>
+    </section>
+
+    <!-- 3개 뷰 탭 (작업자별 / 공정별 / 주간 요약) -->
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="flex items-center justify-between px-3 pt-2.5 bg-slate-50 border-b border-slate-200 overflow-x-auto gap-2">
+        <div class="flex gap-1" role="tablist">
+          <button type="button" class="tab-btn px-3.5 py-2.5 rounded-t-xl text-xs font-extrabold border-b-2 border-blue-600 bg-white text-blue-700 whitespace-nowrap" data-tab="worker">작업자별 보기</button>
+          <button type="button" class="tab-btn px-3.5 py-2.5 rounded-t-xl text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 whitespace-nowrap" data-tab="process">공정별 보기</button>
+          <button type="button" class="tab-btn px-3.5 py-2.5 rounded-t-xl text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 whitespace-nowrap" data-tab="weekly">주간 요약</button>
+        </div>
+        <div id="tabHintText" class="text-[11px] text-slate-500 font-bold pb-2 whitespace-nowrap">
+          🔢 1타임 공정 번호순 정렬 · 칸 터치 시 편집
+        </div>
+      </div>
+      <div id="scheduleContainer" class="p-3 sm:p-4"></div>
+    </section>
+
+    <!-- 현장 운영 규칙 요약 푸터 -->
+    <footer class="bg-white border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-600">
+      <strong class="text-slate-900 font-extrabold">📌 현장 운영 규칙 요약</strong>
+      <ul class="mt-1.5 pl-4 list-disc flex flex-col gap-1 leading-relaxed">
+        <li><strong>가변 인원·공정 추가/삭제 & 시작 순번 선택:</strong> <strong>[⚙️ 명단·공정 편집]</strong>에서 인원과 공정을 자유롭게 추가·삭제할 수 있으며, <strong>‘전날 순번 흐름 자동 이어받기’</strong>를 선택하면 인원이 줄거나 늘어도 전날 순환 순서 다음 칸으로 자연스럽게 이어집니다.</li>
+        <li><strong>과거 이력 완벽 보호:</strong> 기준일로 저장 시 해당 날짜 이전의 모든 배정 이력은 기존 스냅샷 그대로 유지됩니다.</li>
+        <li><strong>1타임 공정순 정렬 & 주간 통합 표:</strong> <strong>[작업자별 보기]</strong>와 <strong>[주간 요약]</strong>은 1타임 최종 공정 번호순으로 정렬되며, 주간 요약은 각 날짜 칸 내부에 이름과 공정 번호를 함께 보여줍니다.</li>
+      </ul>
+    </footer>
+  </main>
+
+  <!-- ==================== 모달 1: 🔒 공정 고정·임시변경 모달 ==================== -->
+  <div id="fixedModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+    <div class="w-full max-w-2xl max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold">🔒 공정 고정 · 임시 공정명 변경</h2>
+          <p id="fixedModalSub" class="text-[11px] text-slate-300 font-semibold">당일 한정 적용 · 다음 날 자동 복원</p>
+        </div>
+        <button type="button" class="w-9 h-9 rounded-xl hover:bg-slate-800 text-slate-300 font-bold" data-close-modal="fixedModal">✕</button>
+      </div>
+      <div id="fixedModalPreview" class="px-4 py-2.5 bg-purple-50 border-b border-purple-200 text-xs"></div>
+      <div class="flex-1 overflow-y-auto p-4 bg-slate-50 flex flex-col gap-3">
+        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3">
+          <label for="fixedDayNoteInput" class="block text-xs font-extrabold text-amber-900 mb-1">📝 당일 별도 대체 / 특이사항 메모 (선택)</label>
+          <input id="fixedDayNoteInput" type="text" maxlength="80" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-bold" placeholder="예: 스팀: 대체인력 고정, 포장 공정 임시 투입" />
+        </div>
+        <div id="fixedModalList" class="flex flex-col gap-2.5"></div>
+      </div>
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center gap-2">
+        <button id="btnResetFixedDraft" type="button" class="px-3.5 py-2.5 rounded-xl bg-red-50 text-red-600 border border-red-300 text-xs font-extrabold">전체 해제</button>
+        <button type="button" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold" data-close-modal="fixedModal">취소</button>
+        <button id="btnSaveFixedModal" type="button" class="flex-1 py-2.5 rounded-xl bg-orange-600 text-white text-sm font-extrabold">적용하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2: 작업자 종일 상태 변경 모달 ==================== -->
+  <div id="workerStatusModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+    <div class="w-full max-w-lg max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h2 id="wsModalTitle" class="text-base font-extrabold">작업자 상태 변경</h2>
+          <p id="wsModalSub" class="text-[11px] text-slate-300 font-semibold">당일 출근 · 결원 · 종일 대체 설정</p>
+        </div>
+        <button type="button" class="w-9 h-9 rounded-xl hover:bg-slate-800 text-slate-300 font-bold" data-close-modal="workerStatusModal">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5">
+        <div id="wsModalInfo" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-semibold"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" class="ws-choice-btn py-3 px-2 rounded-xl border-2 border-slate-200 text-xs font-extrabold" data-ws-choice="present">✅ 정상 출근</button>
+          <button type="button" class="ws-choice-btn py-3 px-2 rounded-xl border-2 border-slate-200 text-xs font-extrabold" data-ws-choice="absent">🚨 종일 결원</button>
+          <button type="button" class="ws-choice-btn py-3 px-2 rounded-xl border-2 border-slate-200 text-xs font-extrabold" data-ws-choice="sub">🔄 종일 대체</button>
+          <button type="button" class="ws-choice-btn py-3 px-2 rounded-xl border-2 border-slate-200 text-xs font-extrabold" data-ws-choice="fixed">🔒 특정 공정 고정</button>
+        </div>
+        <div id="wsSubBox" class="hidden p-3 rounded-xl bg-pink-50 border border-pink-300">
+          <label for="wsSubName" class="block text-xs font-extrabold text-pink-900 mb-1">종일 대체 작업자 이름</label>
+          <input id="wsSubName" type="text" maxlength="20" class="w-full px-3 py-2 rounded-xl border border-pink-300 bg-white text-sm font-bold" placeholder="예: 홍길동 (로테이션 함께 순환)" />
+          <div id="wsRecentSubs" class="flex flex-wrap gap-1.5 mt-2"></div>
+        </div>
+        <div id="wsFixedBox" class="hidden p-3 rounded-xl bg-orange-50 border border-orange-300">
+          <label for="wsFixedProcSel" class="block text-xs font-extrabold text-orange-900 mb-1">1~4타임 고정할 공정 선택</label>
+          <select id="wsFixedProcSel" class="w-full px-3 py-2 rounded-xl border border-orange-300 bg-white text-sm font-bold"></select>
+          <p class="mt-1.5 text-[11px] text-orange-800">선택한 공정은 순환에서 제외되고 나머지 인원끼리 자동 재순환합니다.</p>
+        </div>
+      </div>
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center gap-2">
+        <button type="button" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold" data-close-modal="workerStatusModal">취소</button>
+        <button id="btnSaveWorkerStatus" type="button" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-extrabold">적용하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 3: 타임 칸 개별 편집 모달 ==================== -->
+  <div id="slotEditModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+    <div class="w-full max-w-lg max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h2 id="slotModalTitle" class="text-base font-extrabold">타임 개별 편집</h2>
+          <p id="slotModalSub" class="text-[11px] text-slate-300 font-semibold">자리 맞교대 · 조퇴 · 중도 대체 · 공정 직접 지정</p>
+        </div>
+        <button type="button" class="w-9 h-9 rounded-xl hover:bg-slate-800 text-slate-300 font-bold" data-close-modal="slotEditModal">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5">
+        <div id="slotModalCurrentBox" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" class="slot-mode-btn py-3 px-2 rounded-xl border-2 border-slate-200 text-xs font-extrabold" data-slot-mode="swap">⇄ 공정 맞교대</button>
+          <button type="button" class="slot-mode-btn py-3 px-2 rounded-xl border-2 border-slate-200 text-xs font-extrabold" data-slot-mode="early_leave">🚪 조퇴 (결원)</button>
+          <button type="button" class="slot-mode-btn py-3 px-2 rounded-xl border-2 border-slate-200 text-xs font-extrabold" data-slot-mode="mid_sub">🔄 중도 대체</button>
+          <button type="button" class="slot-mode-btn py-3 px-2 rounded-xl border-2 border-slate-200 text-xs font-extrabold" data-slot-mode="manual_proc">✏️ 공정 직접 지정</button>
+        </div>
+
+        <div id="slotPaneSwap" class="p-3 rounded-xl bg-teal-50 border border-teal-300 flex flex-col gap-2.5">
+          <div>
+            <label for="slotSwapTarget" class="block text-xs font-extrabold text-teal-900 mb-1">맞교대할 작업자 선택</label>
+            <select id="slotSwapTarget" class="w-full px-3 py-2 rounded-xl border border-teal-300 bg-white text-sm font-bold"></select>
+          </div>
+          <div>
+            <span class="block text-xs font-extrabold text-teal-900 mb-1">교체 범위</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" class="swap-scope-btn py-2 px-1 rounded-xl border-2 border-slate-200 bg-white text-[11px] font-extrabold" data-swap-scope="single">해당 타임만</button>
+              <button type="button" class="swap-scope-btn py-2 px-1 rounded-xl border-2 border-slate-200 bg-white text-[11px] font-extrabold" data-swap-scope="remaining">남은 타임 전체</button>
+              <button type="button" class="swap-scope-btn py-2 px-1 rounded-xl border-2 border-slate-200 bg-white text-[11px] font-extrabold" data-swap-scope="all">오늘 전체(1~4T)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="slotPaneEarly" class="hidden p-3 rounded-xl bg-red-50 border border-red-300">
+          <p id="slotEarlyDesc" class="text-xs font-extrabold text-red-900"></p>
+          <p class="mt-1 text-[11px] text-red-700">이전 타임 기록은 유지되며, 선택한 타임부터 4타임까지 빨간색 ‘조퇴’로 표시됩니다.</p>
+        </div>
+
+        <div id="slotPaneMidSub" class="hidden p-3 rounded-xl bg-pink-50 border border-pink-300 flex flex-col gap-2">
+          <p id="slotMidSubDesc" class="text-xs font-extrabold text-pink-900"></p>
+          <input id="slotMidSubName" type="text" maxlength="20" class="w-full px-3 py-2 rounded-xl border border-pink-300 bg-white text-sm font-bold" placeholder="중도 투입 대체자 이름 입력" />
+          <div id="slotRecentSubs" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div id="slotPaneManual" class="hidden p-3 rounded-xl bg-teal-50 border border-teal-300 flex flex-col gap-2.5">
+          <div>
+            <label for="slotManualProcSel" class="block text-xs font-extrabold text-teal-900 mb-1">변경할 공정 선택</label>
+            <select id="slotManualProcSel" class="w-full px-3 py-2 rounded-xl border border-teal-300 bg-white text-sm font-bold"></select>
+          </div>
+          <div id="slotCustomProcWrap" class="hidden">
+            <label for="slotCustomProcInput" class="block text-xs font-extrabold text-teal-900 mb-1">직접 입력할 공정명</label>
+            <input id="slotCustomProcInput" type="text" maxlength="20" class="w-full px-3 py-2 rounded-xl border border-teal-300 bg-white text-sm font-bold" placeholder="예: 포장, 검수, 지원" />
+          </div>
+          <div>
+            <span class="block text-xs font-extrabold text-teal-900 mb-1">적용 범위</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" class="manual-scope-btn py-2 px-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-extrabold" data-manual-scope="single">해당 타임만 변경</button>
+              <button type="button" class="manual-scope-btn py-2 px-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-extrabold" data-manual-scope="remaining">남은 타임 전체 변경</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center gap-2">
+        <button id="btnResetThisSlot" type="button" class="px-3.5 py-2.5 rounded-xl bg-red-50 text-red-600 border border-red-300 text-xs font-extrabold">이 칸 초기화</button>
+        <button type="button" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold" data-close-modal="slotEditModal">취소</button>
+        <button id="btnSaveSlotEdit" type="button" class="flex-1 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-extrabold">적용하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4: ⚙️ 명단·공정 편집 (가변 인원·공정 + 시작 순번 선택) ==================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+    <div class="w-full max-w-2xl max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold">⚙️ 명단 · 공정 · 순환 방식 편집</h2>
+          <p class="text-[11px] text-slate-300 font-semibold">인원·공정 자유 추가/삭제 · 기준일 이전 과거 이력 자동 보존</p>
+        </div>
+        <button type="button" class="w-9 h-9 rounded-xl hover:bg-slate-800 text-slate-300 font-bold" data-close-modal="settingsModal">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5">
+        <!-- 기준일 및 첫날 시작 순번 방식 선택 -->
+        <div class="p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-400 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span id="settingsEffectiveBadge" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-extrabold">
+              📌 적용 기준일: 2026-12-02 (이전 이력 보존)
+            </span>
+            <div class="flex items-center gap-1.5">
+              <label for="settingsEffectiveDateInput" class="text-xs font-extrabold text-amber-900">기준일:</label>
+              <input id="settingsEffectiveDateInput" type="date" class="px-2.5 py-1 rounded-lg border border-amber-400 bg-white text-xs font-extrabold" />
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-dashed border-amber-300 flex flex-col gap-1.5">
+            <span class="text-xs font-extrabold text-amber-950">🔄 기준일 첫날 시작 순번 방식 선택:</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" class="start-mode-btn p-2.5 rounded-xl border-2 text-left flex flex-col gap-0.5" data-start-mode="inherit">
+                <span class="text-xs font-extrabold">🔗 전날 순번 흐름 자동 이어받기</span>
+                <span class="text-[11px] opacity-85">인원·공정이 바뀌어도 어제 순환 순서 다음 칸으로 연결</span>
+              </button>
+              <button type="button" class="start-mode-btn p-2.5 rounded-xl border-2 text-left flex flex-col gap-0.5" data-start-mode="reset">
+                <span class="text-xs font-extrabold">1️⃣ 1번 공정부터 새로 시작</span>
+                <span class="text-[11px] opacity-85">1번 작업자 = 1번 공정(0번 리셋)부터 시작</span>
+              </button>
+            </div>
+            <div id="settingsStartPreview" class="p-2 rounded-lg bg-amber-100/80 text-[11px] font-extrabold text-amber-950"></div>
+          </div>
+        </div>
+
+        <!-- 인원-공정 수 불일치 안내 -->
+        <div id="settingsCountMismatchAlert" class="hidden p-2.5 rounded-xl bg-orange-50 border border-orange-400 text-xs font-bold text-orange-900"></div>
+
+        <!-- 작업자 명단 -->
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span id="editWorkersHeader" class="text-xs font-extrabold text-slate-800">작업자 명단 (9명)</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btnShiftWorkersOrder" type="button" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-extrabold">↻ 순서 1칸씩 당기기</button>
+              <button id="btnAddWorkerItem" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold">+ 작업자 추가</button>
+            </div>
+          </div>
+          <div id="editWorkersList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- 공정 목록 -->
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span id="editProcsHeader" class="text-xs font-extrabold text-slate-800">기본 공정명 (9개)</span>
+            <button id="btnAddProcItem" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold">+ 공정 추가</button>
+          </div>
+          <div id="editProcsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- 순환 방식 변경 -->
+        <div class="p-3 rounded-2xl bg-blue-50 border border-blue-200 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <strong class="text-xs font-extrabold text-blue-950">🔄 공정 순환 순서 / 방식</strong>
+            <span id="rotModeCurrentTag" class="px-2 py-0.5 rounded-md bg-blue-600 text-white text-[11px] font-extrabold">홀/짝 분리</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" class="rot-mode-btn py-2.5 px-1 rounded-xl border-2 text-[11px] font-extrabold" data-rot-mode="odd_even">홀/짝 분리<br/>(기본)</button>
+            <button type="button" class="rot-mode-btn py-2.5 px-1 rounded-xl border-2 text-[11px] font-extrabold" data-rot-mode="sequential">전체 순차<br/>(1→2→…→N)</button>
+            <button type="button" class="rot-mode-btn py-2.5 px-1 rounded-xl border-2 text-[11px] font-extrabold" data-rot-mode="custom">사용자 지정<br/>(커스텀)</button>
+          </div>
+          <div id="rotModePreviewText" class="p-2 rounded-xl bg-white border border-blue-200 text-xs font-extrabold text-blue-900"></div>
+          <div id="customGroupsEditor" class="hidden flex flex-col gap-2">
+            <p id="customGroupsHelpText" class="text-[11px] text-slate-600"></p>
+            <div id="customGroupInputs" class="flex flex-col gap-1.5"></div>
+            <button id="btnAddCustomGroup" type="button" class="self-start px-3 py-1.5 rounded-lg bg-slate-200 text-slate-800 text-xs font-bold">+ 그룹 추가</button>
+          </div>
+        </div>
+
+        <!-- 저장된 기준일 버전 이력 -->
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <strong class="text-xs font-extrabold text-slate-800">🗂️ 저장된 기준일 버전 이력</strong>
+            <span class="text-[11px] text-slate-500">기준일 구간별로 분리 계산</span>
+          </div>
+          <div id="versionHistoryList" class="flex flex-col gap-1.5"></div>
+        </div>
+
+        <!-- 주간 2교대 반전 -->
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <strong class="text-xs font-extrabold text-slate-800">주간 2교대 기준 조 (일~토 격주)</strong>
+            <div id="shiftBasisDesc" class="text-[11px] text-slate-500 mt-0.5"></div>
+          </div>
+          <button id="btnFlipShift" type="button" class="px-3 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-xs font-extrabold">⇄ 오전/오후조 반전</button>
+        </div>
+
+        <!-- JSON 백업 및 전체 초기화 -->
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-2">
+          <strong class="text-xs font-extrabold text-slate-800">💾 데이터 백업 및 초기화</strong>
+          <div class="flex flex-wrap gap-1.5">
+            <button id="btnExportJsonCopy" type="button" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">JSON 복사</button>
+            <button id="btnToggleImportBox" type="button" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">JSON 불러오기</button>
+            <button id="btnAskFullReset" type="button" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 border border-red-200 text-xs font-extrabold ml-auto">전체 초기화</button>
+          </div>
+          <div id="importJsonBox" class="hidden flex flex-col gap-1.5 mt-1">
+            <textarea id="importJsonText" class="w-full h-20 p-2 rounded-xl border border-slate-300 text-xs font-mono" placeholder="백업 JSON 내용을 붙여넣으세요"></textarea>
+            <button id="btnApplyImportJson" type="button" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-extrabold">JSON 불러오기 적용</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center gap-2">
+        <button type="button" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold" data-close-modal="settingsModal">취소</button>
+        <button id="btnSaveSettingsVersion" type="button" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-extrabold">기준일로 저장 및 적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 5: 공용 확인 다이얼로그 ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden">
+      <div class="p-5">
+        <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900">확인</h3>
+        <p id="confirmDesc" class="mt-2 text-xs text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center gap-2">
+        <button id="btnConfirmCancel" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">취소</button>
+        <button id="btnConfirmOk" type="button" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-xs font-extrabold">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 토스트 알림 ==================== -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl text-xs font-bold shadow-xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-200">
+    <span id="toastIcon">✅</span>
+    <span id="toastMsg">저장되었습니다.</span>
+  </div>
+
+  <!-- ==================== 메인 JavaScript 로직 ==================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "line_rotation_app_v10";
+      const LEGACY_KEYS = ["line_rotation_app_v9", "line_rotation_app_v8", "line_rotation_app_v7"];
+      const BASE_DATE = "2026-11-30";        // 최초 기준일: 2026년 11월 30일(월)
+      const SHIFT_ANCHOR_SUN = "2026-11-29"; // 2026-11-29(일)~12/5(토) = 오후조 기준 주
+      const TIME_LABELS = ["1타임", "2타임", "3타임", "4타임"];
+      const DOW_KO = ["일", "월", "화", "수", "목", "금", "토"];
+
+      const DEFAULT_WORKERS = [
+        "강지훈", "김기현", "박기웅", "김성진", "김덕수",
+        "전희철", "양철준", "백승현", "김병욱"
+      ];
+      const DEFAULT_PROCS = [
+        "쿠션_1", "쿠션_2", "호그링_3", "호그링_4",
+        "암레스트_5", "암레스트_6", "쿠션 상차", "스팀", "상차"
+      ];
+
+      // -----------------------------------------------------------------------
+      // 1. 날짜 유틸리티
+      // -----------------------------------------------------------------------
+      function getTodayStr() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, "0");
+        const d = String(now.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      function toUtcNoonMs(dateStr) {
+        const parts = dateStr.split("-").map(Number);
+        return Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+      }
+
+      function fromUtcNoonMs(ms) {
+        const dt = new Date(ms);
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+        const d = String(dt.getUTCDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      function addDays(dateStr, delta) {
+        return fromUtcNoonMs(toUtcNoonMs(dateStr) + delta * 86400000);
+      }
+
+      function getDow(dateStr) {
+        return new Date(toUtcNoonMs(dateStr)).getUTCDay();
+      }
+
+      function formatKoDate(dateStr) {
+        const parts = dateStr.split("-").map(Number);
+        return `${parts[0]}년 ${parts[1]}월 ${parts[2]}일 (${DOW_KO[getDow(dateStr)]})`;
+      }
+
+      function formatMD(dateStr) {
+        const parts = dateStr.split("-").map(Number);
+        return `${parts[1]}/${parts[2]}`;
+      }
+
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. 가변 그룹 및 기준일 버전 스냅샷 관리
+      // -----------------------------------------------------------------------
+      function buildDefaultOddEvenGroups(procCount) {
+        const count = Math.max(1, Number(procCount) || 1);
+        const odds = [];
+        const evens = [];
+        for (let p = 1; p <= count; p++) {
+          if (p % 2 === 1) odds.push(p);
+          else evens.push(p);
+        }
+        return evens.length > 0 ? [odds, evens] : [odds];
+      }
+
+      function buildSequentialGroups(procCount) {
+        const count = Math.max(1, Number(procCount) || 1);
+        return [Array.from({ length: count }, (_, i) => i + 1)];
+      }
+
+      function validateCustomGroups(groups, procCount) {
+        const count = Math.max(1, Number(procCount) || 1);
+        if (!Array.isArray(groups) || groups.length === 0) return null;
+        const seen = new Set();
+        const cleaned = [];
+        for (let i = 0; i < groups.length; i++) {
+          const g = groups[i];
+          if (!Array.isArray(g) || g.length === 0) return null;
+          const nums = [];
+          for (let j = 0; j < g.length; j++) {
+            const n = Number(g[j]);
+            if (!Number.isInteger(n) || n < 1 || n > count || seen.has(n)) return null;
+            seen.add(n);
+            nums.push(n);
+          }
+          cleaned.push(nums);
+        }
+        return seen.size === count ? cleaned : null;
+      }
+
+      function normalizeVersion(rawVer, fallbackDate) {
+        const v = rawVer && typeof rawVer === "object" ? rawVer : {};
+        const effDate = /^\d{4}-\d{2}-\d{2}$/.test(v.effectiveDate) ? v.effectiveDate : fallbackDate;
+
+        const normArr = (arr, fallback, prefix) => {
+          if (Array.isArray(arr) && arr.length >= 1) {
+            return arr.map((item, idx) => {
+              const t = typeof item === "string" ? item.trim() : "";
+              return t || fallback[idx] || `${prefix}_${idx + 1}`;
+            });
+          }
+          return fallback.slice();
+        };
+
+        const workers = normArr(v.workers, DEFAULT_WORKERS, "작업자");
+        const processes = normArr(v.processes, DEFAULT_PROCS, "공정");
+        const procCount = processes.length;
+        const rMode = ["odd_even", "sequential", "custom"].includes(v.rotationMode) ? v.rotationMode : "odd_even";
+        const validCustom = validateCustomGroups(v.customGroups, procCount) || buildDefaultOddEvenGroups(procCount);
+        const initialOffset = Number.isFinite(Number(v.initialOffset)) ? Math.trunc(Number(v.initialOffset)) : 0;
+
+        return {
+          effectiveDate: effDate,
+          workers,
+          processes,
+          rotationMode: rMode,
+          customGroups: validCustom,
+          initialOffset
+        };
+      }
+
+      function createDefaultData() {
+        return {
+          config: { shiftFlipped: false },
+          historyVersions: [
+            normalizeVersion({
+              effectiveDate: BASE_DATE,
+              workers: DEFAULT_WORKERS,
+              processes: DEFAULT_PROCS,
+              rotationMode: "odd_even",
+              customGroups: buildDefaultOddEvenGroups(DEFAULT_PROCS.length),
+              initialOffset: 0
+            }, BASE_DATE)
+          ],
+          dayTypes: {},
+          dayShiftAdjust: {},
+          fixedProcs: {},
+          tempProcNames: {},
+          dayNotes: {},
+          overrides: {},
+          slotEdits: {},
+          recentSubs: []
+        };
+      }
+
+      function normalizeData(raw) {
+        const base = createDefaultData();
+        if (!raw || typeof raw !== "object") return base;
+        base.config.shiftFlipped = Boolean(raw.config && raw.config.shiftFlipped);
+
+        if (Array.isArray(raw.historyVersions) && raw.historyVersions.length > 0) {
+          const mapByDate = {};
+          raw.historyVersions.forEach((item) => {
+            const nv = normalizeVersion(item, BASE_DATE);
+            mapByDate[nv.effectiveDate] = nv;
+          });
+          if (!mapByDate[BASE_DATE]) {
+            mapByDate[BASE_DATE] = base.historyVersions[0];
+          }
+          base.historyVersions = Object.values(mapByDate).sort((a, b) =>
+            a.effectiveDate.localeCompare(b.effectiveDate)
+          );
+        } else if (raw.config && (Array.isArray(raw.config.workers) || Array.isArray(raw.config.processes))) {
+          base.historyVersions = [
+            normalizeVersion({
+              effectiveDate: BASE_DATE,
+              workers: raw.config.workers,
+              processes: raw.config.processes,
+              rotationMode: raw.config.rotationMode,
+              customGroups: raw.config.customGroups,
+              initialOffset: 0
+            }, BASE_DATE)
+          ];
+        }
+
+        const copyObj = (src) => (src && typeof src === "object" && !Array.isArray(src) ? src : {});
+        base.dayTypes = copyObj(raw.dayTypes);
+        base.dayShiftAdjust = copyObj(raw.dayShiftAdjust);
+        base.fixedProcs = copyObj(raw.fixedProcs);
+        base.tempProcNames = copyObj(raw.tempProcNames);
+        base.dayNotes = copyObj(raw.dayNotes);
+        base.overrides = copyObj(raw.overrides);
+        base.slotEdits = copyObj(raw.slotEdits);
+        base.recentSubs = Array.isArray(raw.recentSubs) ? raw.recentSubs.slice(0, 8) : [];
+        return base;
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. 앱 전역 상태
+      // -----------------------------------------------------------------------
+      let appData = loadInitialData();
+      let selectedDate = getTodayStr();
+      let calMonthDate = selectedDate.slice(0, 7) + "-01";
+      let calOpen = false;
+      let legendOpen = false;
+      let activeTab = "worker";
+      let highlightedWorker = null;
+
+      // 모달 임시 드래프트
+      let fixedDraft = null;
+      let wsDraft = null;
+      let slotDraft = null;
+      let settingsDraft = null;
+      let confirmCallback = null;
+
+      function loadInitialData() {
+        try {
+          let rawStr = localStorage.getItem(STORAGE_KEY);
+          if (!rawStr) {
+            for (let i = 0; i < LEGACY_KEYS.length; i++) {
+              const legacy = localStorage.getItem(LEGACY_KEYS[i]);
+              if (legacy) {
+                rawStr = legacy;
+                break;
+              }
+            }
+          }
+          if (rawStr) return normalizeData(JSON.parse(rawStr));
+        } catch (e) {
+          console.warn("로컬 데이터 로드 오류:", e);
+        }
+        return createDefaultData();
+      }
+
+      function saveData(msg) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        } catch (e) {
+          console.warn("로컬 저장 오류:", e);
+        }
+        renderAll();
+        if (msg) showToast(msg, "✅");
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. 버전 조회, 2교대 및 근무일 누적 오프셋 계산
+      // -----------------------------------------------------------------------
+      function getActiveVersionForDate(dateStr) {
+        const versions = appData.historyVersions;
+        let chosen = versions[0];
+        for (let i = 0; i < versions.length; i++) {
+          if (versions[i].effectiveDate <= dateStr) {
+            chosen = versions[i];
+          } else {
+            break;
+          }
+        }
+        return chosen;
+      }
+
+      function getVersionGroups(ver) {
+        const count = ver.processes.length;
+        if (ver.rotationMode === "sequential") return buildSequentialGroups(count);
+        if (ver.rotationMode === "custom") {
+          return validateCustomGroups(ver.customGroups, count) || buildDefaultOddEvenGroups(count);
+        }
+        return buildDefaultOddEvenGroups(count);
+      }
+
+      function getVersionModeInfo(ver) {
+        const groups = getVersionGroups(ver);
+        const procToGroup = {};
+        groups.forEach((g, gIdx) => {
+          g.forEach((pNum) => {
+            procToGroup[pNum] = { groupIdx: gIdx, group: g };
+          });
+        });
+
+        let label = "홀/짝 분리 순환";
+        if (ver.rotationMode === "sequential") label = `전체 순차 순환 (1→…→${ver.processes.length})`;
+        else if (ver.rotationMode === "custom") label = `사용자 지정 (${groups.length}그룹)`;
+
+        const summary = groups.map((g, i) => `그룹${i + 1}[${g.join("·")}]`).join(" / ");
+        return { label, summary, groups, procToGroup };
+      }
+
+      function getDefaultDayType(dateStr) {
+        const dow = getDow(dateStr);
+        return dow === 0 || dow === 6 ? "off" : "regular";
+      }
+
+      function getEffectiveDayType(dateStr) {
+        const saved = appData.dayTypes[dateStr];
+        if (saved === "regular" || saved === "off" || saved === "special") return saved;
+        return getDefaultDayType(dateStr);
+      }
+
+      function isWorkingDay(dateStr) {
+        return getEffectiveDayType(dateStr) !== "off";
+      }
+
+      function getRegularOffsetFromAnchor(dateStr, anchorDate) {
+        if (dateStr === anchorDate) return 0;
+        if (dateStr > anchorDate) {
+          let steps = 0;
+          let cur = addDays(anchorDate, 1);
+          while (cur <= dateStr) {
+            if (isWorkingDay(cur)) steps += 1;
+            cur = addDays(cur, 1);
+          }
+          return steps;
+        } else {
+          let steps = 0;
+          let cur = anchorDate;
+          while (cur > dateStr) {
+            if (isWorkingDay(cur)) steps -= 1;
+            cur = addDays(cur, -1);
+          }
+          return steps;
+        }
+      }
+
+      function getShiftInfo(dateStr) {
+        const dow = getDow(dateStr);
+        const sunStr = addDays(dateStr, -dow);
+        const satStr = addDays(sunStr, 6);
+        const weekDiff = Math.round((toUtcNoonMs(sunStr) - toUtcNoonMs(SHIFT_ANCHOR_SUN)) / (7 * 86400000));
+        const isEvenWeek = (((weekDiff % 2) + 2) % 2) === 0;
+        const isPm = appData.config.shiftFlipped ? !isEvenWeek : isEvenWeek;
+        return {
+          sunStr,
+          satStr,
+          rangeLabel: `${formatMD(sunStr)}(일) ~ ${formatMD(satStr)}(토)`,
+          isPm,
+          label: isPm ? "오후조" : "오전조",
+          icon: isPm ? "🌆" : "🌅"
+        };
+      }
+
+      function getDisplayProcName(dateStr, procNum, ver) {
+        const activeVer = ver || getActiveVersionForDate(dateStr);
+        const baseName = activeVer.processes[procNum - 1] || `공정_${procNum}`;
+        const dayTemps = appData.tempProcNames[dateStr] || {};
+        const tempName = (dayTemps[procNum] || "").trim();
+        return {
+          baseName,
+          tempName,
+          displayName: tempName || baseName,
+          isTemp: Boolean(tempName && tempName !== baseName)
+        };
+      }
+
+      function calculateInheritedOffset(effDate, nextWorkers, nextProcs) {
+        const prevVersions = appData.historyVersions.filter((v) => v.effectiveDate < effDate);
+        const prevVer = prevVersions.length > 0 ? prevVersions[prevVersions.length - 1] : appData.historyVersions[0];
+        if (!prevVer) return 0;
+
+        const prevProcCount = Math.max(1, prevVer.processes.length);
+        const nextProcCount = Math.max(1, nextProcs.length);
+        const prevInitial = Number(prevVer.initialOffset || 0);
+        const regSteps = getRegularOffsetFromAnchor(effDate, prevVer.effectiveDate);
+        const prevDateAdjust = Number(appData.dayShiftAdjust[effDate] || 0);
+        const prevTotalOffset = prevInitial + regSteps + prevDateAdjust;
+
+        for (let newIdx = 0; newIdx < nextWorkers.length; newIdx++) {
+          const wName = (nextWorkers[newIdx] || "").trim();
+          if (!wName) continue;
+          const oldIdx = prevVer.workers.findIndex((ow) => ow.trim() === wName);
+          if (oldIdx !== -1 && oldIdx < prevProcCount) {
+            const expectedProc = ((((oldIdx + prevTotalOffset) % prevProcCount) + prevProcCount) % prevProcCount) + 1;
+            const targetProc = ((expectedProc - 1) % nextProcCount) + 1;
+            const offset = (((targetProc - 1 - newIdx) % nextProcCount) + nextProcCount) % nextProcCount;
+            return offset;
+          }
+        }
+        return ((prevTotalOffset % nextProcCount) + nextProcCount) % nextProcCount;
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. 하루 로테이션 배정 계산 엔진 (가변 N명 · M공정 + 모든 예외 반영)
+      // -----------------------------------------------------------------------
+      function computeDaySchedule(dateStr) {
+        const ver = getActiveVersionForDate(dateStr);
+        const workerCount = ver.workers.length;
+        const procCount = ver.processes.length;
+        const cycleMod = Math.max(1, procCount);
+
+        const isAnchorStartDay = dateStr === ver.effectiveDate && ver.effectiveDate !== BASE_DATE;
+        const dow = getDow(dateStr);
+        const defaultType = getDefaultDayType(dateStr);
+        const dayType = getEffectiveDayType(dateStr);
+        const isDayTypeEdited = dayType !== defaultType;
+        const isWorking = dayType !== "off";
+        const shift = getShiftInfo(dateStr);
+
+        const initialOffset = Number(ver.initialOffset || 0);
+        const baseOffset = initialOffset + getRegularOffsetFromAnchor(dateStr, ver.effectiveDate);
+        const manualAdjust = Number(appData.dayShiftAdjust[dateStr] || 0);
+        const effectiveOffset = baseOffset + manualAdjust;
+        const cycleDay = (((effectiveOffset % cycleMod) + cycleMod) % cycleMod) + 1;
+
+        const rotInfo = getVersionModeInfo(ver);
+
+        // 1) 공정 고정 / 미가동 상태 정리
+        const rawFixed = appData.fixedProcs[dateStr] || {};
+        const procRules = {};
+        const fixedByWorkerIdx = {};
+        const offProcSet = new Set();
+        const fixedSubProcSet = new Set();
+
+        for (let pNum = 1; pNum <= procCount; pNum++) {
+          const r = rawFixed[pNum];
+          if (!r || !r.mode) continue;
+          if (r.mode === "off") {
+            procRules[pNum] = { mode: "off", subName: "", workerIdx: null };
+            offProcSet.add(pNum);
+          } else if (r.mode === "sub") {
+            procRules[pNum] = { mode: "sub", subName: (r.subName || "").trim() || "대체인력", workerIdx: null };
+            fixedSubProcSet.add(pNum);
+          } else if (r.mode === "worker") {
+            const wIdx = Number(r.workerIdx);
+            if (Number.isInteger(wIdx) && wIdx >= 0 && wIdx < workerCount && fixedByWorkerIdx[wIdx] === undefined) {
+              procRules[pNum] = { mode: "worker", subName: "", workerIdx: wIdx };
+              fixedByWorkerIdx[wIdx] = pNum;
+            }
+          }
+        }
+
+        // 2) 작업자별 종일 상태
+        const dayOv = appData.overrides[dateStr] || {};
+        const workerStates = ver.workers.map((wName, wIdx) => {
+          const ov = dayOv[wIdx] || { status: "present", subName: "" };
+          if (fixedByWorkerIdx[wIdx] !== undefined) {
+            return {
+              wIdx,
+              origName: wName,
+              status: "fixed_proc",
+              subName: "",
+              fixedProcNum: fixedByWorkerIdx[wIdx],
+              activeName: wName,
+              isWorking: true
+            };
+          }
+          if (ov.status === "absent") {
+            return {
+              wIdx,
+              origName: wName,
+              status: "absent",
+              subName: "",
+              fixedProcNum: null,
+              activeName: wName,
+              isWorking: false
+            };
+          }
+          if (ov.status === "sub") {
+            const sName = (ov.subName || "").trim() || "대체자";
+            return {
+              wIdx,
+              origName: wName,
+              status: "sub",
+              subName: sName,
+              fixedProcNum: null,
+              activeName: `${wName}→${sName}`,
+              isWorking: true
+            };
+          }
+          return {
+            wIdx,
+            origName: wName,
+            status: "present",
+            subName: "",
+            fixedProcNum: null,
+            activeName: wName,
+            isWorking: true
+          };
+        });
+
+        // 3) 공정 순환 그룹 매핑 및 가동 공정 추출
+        const activeProcs = [];
+        for (let p = 1; p <= procCount; p++) {
+          if (!offProcSet.has(p) && !fixedSubProcSet.has(p) && !procRules[p]) {
+            activeProcs.push(p);
+          }
+        }
+
+        // 가동 공정만 남긴 그룹 재구성
+        const activeGroups = rotInfo.groups.map((grp) =>
+          grp.filter((p) => activeProcs.includes(p))
+        ).filter((grp) => grp.length > 0);
+
+        const activeProcToGroup = {};
+        activeGroups.forEach((grp, gIdx) => {
+          grp.forEach((p, pos) => {
+            activeProcToGroup[p] = { groupIdx: gIdx, group: grp, pos };
+          });
+        });
+
+        // 순환 참여 가능 작업자 인덱스
+        const rotatingWorkerIndices = [];
+        workerStates.forEach((ws) => {
+          if (ws.isWorking && ws.status !== "fixed_proc") {
+            rotatingWorkerIndices.push(ws.wIdx);
+          }
+        });
+
+        // 4) 작업자별 1~4타임 초기 배정 생성
+        const hasAnyFixedOrOff = Object.keys(procRules).length > 0;
+        const workerSlots = Array.from({ length: workerCount }, () => [null, null, null, null]);
+
+        if (isWorking) {
+          // 고정 작업자 배정
+          workerStates.forEach((ws) => {
+            if (ws.status === "fixed_proc" && ws.fixedProcNum) {
+              const pNum = ws.fixedProcNum;
+              const gMeta = rotInfo.procToGroup[pNum] || { groupIdx: 0 };
+              for (let t = 0; t < 4; t++) {
+                workerSlots[ws.wIdx][t] = {
+                  procNum: pNum,
+                  groupIdx: gMeta.groupIdx,
+                  editType: "fixed",
+                  editNote: "🔒고정"
+                };
+              }
+            }
+          });
+
+          // 순환 작업자 배정
+          const mCount = activeProcs.length;
+          rotatingWorkerIndices.forEach((wIdx, rOrder) => {
+            if (mCount === 0) return;
+            // 고정/미가동이 없으면 원래 순번 기준 오프셋 적용, 있으면 가동 공정 풀에서 순환
+            let startProc = null;
+            if (!hasAnyFixedOrOff && mCount === procCount) {
+              const pIdx = (((wIdx + effectiveOffset) % procCount) + procCount) % procCount;
+              startProc = pIdx + 1;
+            } else {
+              if (rOrder >= mCount) return; // 공정보다 인원이 많으면 대기
+              const pIdx = (((rOrder + effectiveOffset) % mCount) + mCount) % mCount;
+              startProc = activeProcs[pIdx];
+            }
+
+            const gInfo = activeProcToGroup[startProc];
+            const ws = workerStates[wIdx];
+            const defaultFirstProc = (((wIdx + effectiveOffset) % cycleMod) + cycleMod) % cycleMod + 1;
+            const isMovedByFix = hasAnyFixedOrOff && startProc !== defaultFirstProc;
+
+            for (let t = 0; t < 4; t++) {
+              let procNum = startProc;
+              let groupIdx = 0;
+              if (gInfo) {
+                groupIdx = gInfo.groupIdx;
+                procNum = gInfo.group[(gInfo.pos + t) % gInfo.group.length];
+              }
+              workerSlots[wIdx][t] = {
+                procNum,
+                groupIdx,
+                editType: ws.status === "sub" ? "sub" : (isMovedByFix ? "moved" : "normal"),
+                editNote: ws.status === "sub" ? `대체:${ws.subName}` : (isMovedByFix ? "↪이동" : "")
+              };
+            }
+          });
+        }
+
+        // 5) 개별 타임 편집 (slotEdits: swap / early_leave / mid_sub / manual_proc)
+        const daySlotEdits = appData.slotEdits[dateStr] || {};
+        if (isWorking) {
+          // 5-1. 맞교대(swap) 먼저 처리 (중복 적용 방지를 위해 키 정렬 순 처리)
+          const processedSwaps = new Set();
+          for (let wIdx = 0; wIdx < workerCount; wIdx++) {
+            const wEdits = daySlotEdits[wIdx] || {};
+            for (let t = 0; t < 4; t++) {
+              const ed = wEdits[t];
+              if (ed && ed.type === "swap") {
+                const targetIdx = Number(ed.targetIdx);
+                const pairKey = `${Math.min(wIdx, targetIdx)}_${Math.max(wIdx, targetIdx)}_${t}`;
+                if (!processedSwaps.has(pairKey) && targetIdx >= 0 && targetIdx < workerCount && targetIdx !== wIdx) {
+                  processedSwaps.add(pairKey);
+                  const tmp = workerSlots[wIdx][t];
+                  workerSlots[wIdx][t] = workerSlots[targetIdx][t];
+                  workerSlots[targetIdx][t] = tmp;
+
+                  if (workerSlots[wIdx][t]) {
+                    workerSlots[wIdx][t] = Object.assign({}, workerSlots[wIdx][t], {
+                      editType: "swap",
+                      editNote: `⇄${ver.workers[targetIdx]}`
+                    });
+                  }
+                  if (workerSlots[targetIdx][t]) {
+                    workerSlots[targetIdx][t] = Object.assign({}, workerSlots[targetIdx][t], {
+                      editType: "swap",
+                      editNote: `⇄${ver.workers[wIdx]}`
+                    });
+                  }
+                }
+              }
+            }
+          }
+
+          // 5-2. 조퇴 / 중도 대체 / 공정 직접 지정 처리
+          for (let wIdx = 0; wIdx < workerCount; wIdx++) {
+            const wEdits = daySlotEdits[wIdx] || {};
+            for (let t = 0; t < 4; t++) {
+              const ed = wEdits[t];
+              if (!ed || ed.type === "swap") continue;
+              const cur = workerSlots[wIdx][t];
+              if (ed.type === "early_leave") {
+                workerSlots[wIdx][t] = {
+                  procNum: cur ? cur.procNum : null,
+                  groupIdx: cur ? cur.groupIdx : 0,
+                  editType: "early_leave",
+                  editNote: "🚪조퇴"
+                };
+              } else if (ed.type === "mid_sub") {
+                const sName = (ed.subName || "").trim() || "대체자";
+                workerSlots[wIdx][t] = {
+                  procNum: cur ? cur.procNum : null,
+                  groupIdx: cur ? cur.groupIdx : 0,
+                  editType: "mid_sub",
+                  editNote: `🔄${sName}`,
+                  midSubName: sName
+                };
+              } else if (ed.type === "manual_proc") {
+                const pNum = ed.procNum ? Number(ed.procNum) : null;
+                const gMeta = pNum && rotInfo.procToGroup[pNum] ? rotInfo.procToGroup[pNum] : { groupIdx: 0 };
+                workerSlots[wIdx][t] = {
+                  procNum: pNum,
+                  customProcName: (ed.customProcName || "").trim(),
+                  groupIdx: gMeta.groupIdx,
+                  editType: "manual_proc",
+                  editNote: "✏️수정"
+                };
+              }
+            }
+          }
+        }
+
+        // 6) 공정별 역매핑 (procSlots[pNum][t]) & 빈 공정 / 유휴 인원 집계
+        const procSlots = {};
+        for (let pNum = 1; pNum <= procCount; pNum++) {
+          procSlots[pNum] = [[], [], [], []];
+          const rule = procRules[pNum];
+          if (rule && rule.mode === "off") {
+            for (let t = 0; t < 4; t++) {
+              procSlots[pNum][t].push({ kind: "off", label: "⛔ 미가동" });
+            }
+          } else if (rule && rule.mode === "sub") {
+            for (let t = 0; t < 4; t++) {
+              procSlots[pNum][t].push({ kind: "fixed_sub", label: `🔒 ${rule.subName}` });
+            }
+          }
+        }
+
+        const idleWorkers = [];
+        if (isWorking) {
+          for (let wIdx = 0; wIdx < workerCount; wIdx++) {
+            const ws = workerStates[wIdx];
+            const slots = workerSlots[wIdx];
+            const hasAnyProc = slots.some((s) => s && (s.procNum || s.customProcName) && s.editType !== "early_leave");
+            if (ws.isWorking && !hasAnyProc) {
+              idleWorkers.push(ws.activeName);
+            }
+            for (let t = 0; t < 4; t++) {
+              const s = slots[t];
+              if (!s || !s.procNum || s.procNum < 1 || s.procNum > procCount) continue;
+              if (s.editType === "early_leave") continue;
+              const displayWorker = s.editType === "mid_sub"
+                ? `${ws.origName}→${s.midSubName}`
+                : ws.activeName;
+              procSlots[s.procNum][t].push({
+                kind: s.editType,
+                wIdx,
+                label: displayWorker,
+                note: s.editNote
+              });
+            }
+          }
+        }
+
+        const vacantAlerts = [];
+        if (isWorking) {
+          for (let pNum = 1; pNum <= procCount; pNum++) {
+            const emptyTimes = [];
+            for (let t = 0; t < 4; t++) {
+              if (procSlots[pNum][t].length === 0) emptyTimes.push(`${t + 1}T`);
+            }
+            if (emptyTimes.length > 0) {
+              const pInfo = getDisplayProcName(dateStr, pNum, ver);
+              vacantAlerts.push(`${pNum}.${pInfo.displayName}(${emptyTimes.join(",")})`);
+            }
+          }
+        }
+
+        // 7) 작업자 정렬: 오늘 1타임 최종 공정 번호(1 -> N) 순서 (결원/조퇴/대기는 맨 뒤)
+        const workerOrderBySlot1 = Array.from({ length: workerCount }, (_, i) => i).sort((a, b) => {
+          const sa = workerSlots[a][0];
+          const sb = workerSlots[b][0];
+          const va = sa && sa.procNum && sa.editType !== "early_leave" ? sa.procNum : 9999;
+          const vb = sb && sb.procNum && sb.editType !== "early_leave" ? sb.procNum : 9999;
+          if (va !== vb) return va - vb;
+          return a - b;
+        });
+
+        // 편집 여부 판별
+        const hasTempNames = Object.keys(appData.tempProcNames[dateStr] || {}).length > 0;
+        const hasOverrides = Object.keys(dayOv).length > 0;
+        const hasSlotEdits = Object.keys(daySlotEdits).length > 0;
+        const dayNote = (appData.dayNotes[dateStr] || "").trim();
+        const isEdited = isAnchorStartDay || isDayTypeEdited || manualAdjust !== 0 ||
+          hasAnyFixedOrOff || hasTempNames || hasOverrides || hasSlotEdits || Boolean(dayNote);
+
+        return {
+          dateStr,
+          ver,
+          workerCount,
+          procCount,
+          dow,
+          dayType,
+          isDayTypeEdited,
+          isWorking,
+          shift,
+          isAnchorStartDay,
+          manualAdjust,
+          effectiveOffset,
+          cycleDay,
+          rotInfo,
+          procRules,
+          workerStates,
+          workerSlots,
+          procSlots,
+          workerOrderBySlot1,
+          vacantAlerts,
+          idleWorkers,
+          dayNote,
+          isEdited
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. UI 렌더링 함수들
+      // -----------------------------------------------------------------------
+      function renderAll() {
+        const sched = computeDaySchedule(selectedDate);
+        document.getElementById("brandSubText").textContent =
+          `${sched.workerCount}인 · ${sched.procCount}공정 · 4타임 · ${sched.rotInfo.label}`;
+
+        renderHeaderAndDayControls(sched);
+        renderEditSummaryBanner(sched);
+        renderWarningBanners(sched);
+        renderWorkerChips(sched);
+
+        if (activeTab === "worker") renderWorkerCards(sched);
+        else if (activeTab === "process") renderProcessTable(sched);
+        else renderWeeklyTable();
+      }
+
+      function renderHeaderAndDayControls(sched) {
+        document.getElementById("displayDateText").textContent = formatKoDate(selectedDate);
+        const shiftBadge = document.getElementById("displayShiftBadge");
+        shiftBadge.textContent = `${sched.shift.icon} ${sched.shift.label}`;
+        shiftBadge.className = sched.shift.isPm
+          ? "px-2.5 py-0.5 rounded-full text-xs font-extrabold border bg-indigo-50 text-indigo-700 border-indigo-300"
+          : "px-2.5 py-0.5 rounded-full text-xs font-extrabold border bg-sky-50 text-sky-700 border-sky-300";
+
+        document.getElementById("nativeDatePicker").value = selectedDate;
+
+        const todayStr = getTodayStr();
+        const btnToday = document.getElementById("btnJumpToday");
+        btnToday.className = selectedDate === todayStr
+          ? "px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-white"
+          : "px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200";
+
+        const activeVer = sched.ver;
+        const btnBase = document.getElementById("btnJumpBase");
+        btnBase.textContent = `기준일 (${formatMD(activeVer.effectiveDate)})`;
+
+        if (calOpen) renderCalendar();
+
+        // 날짜 유형 3단 세그먼트 + 순번 조절 + 공정 고정·임시변경 바
+        const dt = sched.dayType;
+        const adj = sched.manualAdjust;
+        const fixedCount = Object.keys(sched.procRules).length;
+        const tempCount = Object.keys(appData.tempProcNames[selectedDate] || {}).length;
+        const badgeCount = fixedCount + tempCount;
+
+        const bar = document.getElementById("dayControlBar");
+        bar.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex bg-slate-200 p-1 rounded-xl gap-1">
+              <button type="button" data-set-daytype="regular" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${dt === "regular" ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"}">정규 근무</button>
+              <button type="button" data-set-daytype="off" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${dt === "off" ? "bg-red-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"}">휴무 (이월)</button>
+              <button type="button" data-set-daytype="special" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${dt === "special" ? "bg-amber-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"}">특근 근무</button>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white ${adj !== 0 ? "border-2 border-amber-500 bg-amber-50" : "border border-slate-200"}">
+                <span class="text-[11px] font-extrabold text-slate-600">순번</span>
+                <button type="button" id="btnAdjMinus" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold">-1</button>
+                <span class="text-xs font-extrabold px-1 ${adj !== 0 ? "text-amber-700" : "text-slate-800"}">${sched.isWorking ? `${sched.cycleDay}일차` : "휴무"}${adj !== 0 ? ` (${adj > 0 ? `+${adj}` : adj})` : ""}</span>
+                <button type="button" id="btnAdjPlus" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold">+1</button>
+                ${adj !== 0 ? `<button type="button" id="btnAdjReset" class="px-2 py-1 rounded-lg bg-amber-200 text-amber-900 text-[10px] font-extrabold">원복</button>` : ""}
+              </div>
+
+              <button type="button" id="btnOpenFixedModal" class="px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${badgeCount > 0 ? "bg-orange-600 text-white shadow-xs" : "bg-orange-50 text-orange-700 border border-orange-300 hover:bg-orange-100"}">
+                🔒 공정 고정·임시변경 ${badgeCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-white text-orange-700 text-[10px]">${badgeCount}</span>` : ""}
+              </button>
+            </div>
+          </div>
+        `;
+
+        bar.querySelectorAll("[data-set-daytype]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const nextType = btn.getAttribute("data-set-daytype");
+            const defType = getDefaultDayType(selectedDate);
+            if (nextType === defType) delete appData.dayTypes[selectedDate];
+            else appData.dayTypes[selectedDate] = nextType;
+            saveData(`근무 유형을 [${nextType === "regular" ? "정규" : nextType === "off" ? "휴무" : "특근"}]으로 변경했습니다.`);
+          });
+        });
+
+        document.getElementById("btnAdjMinus").addEventListener("click", () => {
+          const cur = Number(appData.dayShiftAdjust[selectedDate] || 0);
+          if (cur - 1 === 0) delete appData.dayShiftAdjust[selectedDate];
+          else appData.dayShiftAdjust[selectedDate] = cur - 1;
+          saveData("오늘 순번을 -1칸 조절했습니다.");
+        });
+
+        document.getElementById("btnAdjPlus").addEventListener("click", () => {
+          const cur = Number(appData.dayShiftAdjust[selectedDate] || 0);
+          if (cur + 1 === 0) delete appData.dayShiftAdjust[selectedDate];
+          else appData.dayShiftAdjust[selectedDate] = cur + 1;
+          saveData("오늘 순번을 +1칸 조절했습니다.");
+        });
+
+        const btnResetAdj = document.getElementById("btnAdjReset");
+        if (btnResetAdj) {
+          btnResetAdj.addEventListener("click", () => {
+            delete appData.dayShiftAdjust[selectedDate];
+            saveData("오늘 순번 수동 조절을 원복했습니다.");
+          });
+        }
+
+        document.getElementById("btnOpenFixedModal").addEventListener("click", openFixedModal);
+      }
+
+      function renderCalendar() {
+        const parts = calMonthDate.split("-").map(Number);
+        const year = parts[0];
+        const month = parts[1];
+        document.getElementById("calMonthTitle").textContent = `${year}년 ${month}월`;
+
+        const firstDayStr = `${year}-${String(month).padStart(2, "0")}-01`;
+        const startDow = getDow(firstDayStr);
+        const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        const todayStr = getTodayStr();
+
+        let html = "";
+        for (let i = 0; i < startDow; i++) {
+          html += `<div></div>`;
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dStr = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+          const dt = getEffectiveDayType(dStr);
+          const isSel = dStr === selectedDate;
+          const isToday = dStr === todayStr;
+          const hasEdit = Boolean(
+            appData.dayTypes[dStr] || appData.dayShiftAdjust[dStr] ||
+            Object.keys(appData.fixedProcs[dStr] || {}).length ||
+            Object.keys(appData.tempProcNames[dStr] || {}).length ||
+            Object.keys(appData.overrides[dStr] || {}).length ||
+            Object.keys(appData.slotEdits[dStr] || {}).length
+          );
+
+          const dotColor = dt === "off" ? "bg-red-500" : (dt === "special" ? "bg-amber-500" : "bg-blue-500");
+          const cellCls = isSel
+            ? "bg-slate-900 text-white border-slate-900"
+            : (hasEdit ? "bg-purple-50 border-purple-300 text-slate-900" : (isToday ? "bg-blue-50 border-blue-400 text-blue-900" : "bg-white border-slate-200 text-slate-800"));
+
+          html += `
+            <button type="button" data-cal-date="${dStr}" class="relative h-11 rounded-xl border flex flex-col items-center justify-center ${cellCls}">
+              <span class="w-1.5 h-1.5 rounded-full ${dotColor} absolute top-1 right-1"></span>
+              <span class="text-xs font-extrabold">${d}</span>
+              <span class="text-[9px] font-bold opacity-75">${dt === "off" ? "휴무" : (dt === "special" ? "특근" : "정규")}</span>
+            </button>
+          `;
+        }
+        const grid = document.getElementById("calGrid");
+        grid.innerHTML = html;
+        grid.querySelectorAll("[data-cal-date]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectDate(btn.getAttribute("data-cal-date"));
+            calOpen = false;
+            document.getElementById("calendarDrawer").classList.add("hidden");
+            document.getElementById("calArrow").textContent = "▼";
+          });
+        });
+      }
+
+      function renderEditSummaryBanner(sched) {
+        const banner = document.getElementById("editSummaryBanner");
+        if (!sched.isEdited) {
+          banner.classList.add("hidden");
+          banner.innerHTML = "";
+          return;
+        }
+
+        const chips = [];
+        if (sched.isAnchorStartDay) {
+          chips.push(`<span class="px-2 py-0.5 rounded-md bg-amber-600 text-white text-[11px] font-extrabold">★ 새 기준일 시작 (${sched.workerCount}인·${sched.procCount}공정)</span>`);
+        }
+        if (sched.isDayTypeEdited) {
+          const lbl = sched.dayType === "regular" ? "정규 근무" : (sched.dayType === "off" ? "휴무" : "특근 근무");
+          chips.push(`<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 text-[11px] font-extrabold">유형변경: ${lbl}</span>`);
+        }
+        if (sched.manualAdjust !== 0) {
+          chips.push(`<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 text-[11px] font-extrabold">순번 ${sched.manualAdjust > 0 ? `+${sched.manualAdjust}` : sched.manualAdjust}칸</span>`);
+        }
+        Object.keys(sched.procRules).forEach((pKey) => {
+          const pNum = Number(pKey);
+          const r = sched.procRules[pNum];
+          const pName = getDisplayProcName(selectedDate, pNum, sched.ver).displayName;
+          if (r.mode === "off") {
+            chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 border border-slate-400 text-[11px] font-extrabold">⛔ ${pNum}.${pName} 미가동</span>`);
+          } else if (r.mode === "sub") {
+            chips.push(`<span class="px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 border border-orange-400 text-[11px] font-extrabold">🔒 ${pNum}.${pName}→${esc(r.subName)}</span>`);
+          } else if (r.mode === "worker") {
+            chips.push(`<span class="px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 border border-orange-400 text-[11px] font-extrabold">🔒 ${pNum}.${pName}→${esc(sched.ver.workers[r.workerIdx])}</span>`);
+          }
+        });
+        const dayTemps = appData.tempProcNames[selectedDate] || {};
+        Object.keys(dayTemps).forEach((pKey) => {
+          const pNum = Number(pKey);
+          const orig = sched.ver.processes[pNum - 1] || `${pNum}번`;
+          chips.push(`<span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-400 text-[11px] font-extrabold">임시공정: ${esc(orig)}→${esc(dayTemps[pNum])}</span>`);
+        });
+        sched.workerStates.forEach((ws) => {
+          if (ws.status === "absent") {
+            chips.push(`<span class="px-2 py-0.5 rounded-md bg-red-100 text-red-800 border border-red-400 text-[11px] font-extrabold">결원: ${esc(ws.origName)}</span>`);
+          } else if (ws.status === "sub") {
+            chips.push(`<span class="px-2 py-0.5 rounded-md bg-pink-100 text-pink-800 border border-pink-400 text-[11px] font-extrabold">대체: ${esc(ws.origName)}→${esc(ws.subName)}</span>`);
+          }
+        });
+
+        banner.className = "rounded-2xl border-2 border-purple-600 bg-gradient-to-r from-purple-50 via-white to-orange-50 p-3.5 shadow-sm flex flex-col gap-2";
+        banner.innerHTML = `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-extrabold text-purple-950">✨ 오늘 날짜 현장 변경 사항 적용 중</span>
+            <button type="button" id="btnResetTodayEdits" class="px-2.5 py-1 rounded-lg bg-white text-red-600 border border-red-300 text-[11px] font-extrabold hover:bg-red-50">오늘 편집 초기화</button>
+          </div>
+          ${chips.length > 0 ? `<div class="flex flex-wrap gap-1.5">${chips.join("")}</div>` : ""}
+          ${sched.dayNote ? `<div class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-950">📝 ${esc(sched.dayNote)}</div>` : ""}
+        `;
+
+        document.getElementById("btnResetTodayEdits").addEventListener("click", () => {
+          openConfirm("오늘 편집 초기화", `${formatKoDate(selectedDate)}에 설정한 당일 편집 내용을 모두 지우고 기본 로테이션으로 되돌릴까요?`, () => {
+            delete appData.dayTypes[selectedDate];
+            delete appData.dayShiftAdjust[selectedDate];
+            delete appData.fixedProcs[selectedDate];
+            delete appData.tempProcNames[selectedDate];
+            delete appData.dayNotes[selectedDate];
+            delete appData.overrides[selectedDate];
+            delete appData.slotEdits[selectedDate];
+            saveData("오늘 날짜 편집 내용을 초기화했습니다.");
+          });
+        });
+      }
+
+      function renderWarningBanners(sched) {
+        const box = document.getElementById("warningBanners");
+        if (!sched.isWorking || (sched.vacantAlerts.length === 0 && sched.idleWorkers.length === 0)) {
+          box.classList.add("hidden");
+          box.innerHTML = "";
+          return;
+        }
+        let html = "";
+        if (sched.vacantAlerts.length > 0) {
+          html += `
+            <div class="p-3 rounded-xl bg-red-50 border-2 border-red-500 text-xs font-bold text-red-900">
+              🚨 <strong>인원 미배정(빈 공정) 발생:</strong> ${esc(sched.vacantAlerts.join(", "))}
+            </div>
+          `;
+        }
+        if (sched.idleWorkers.length > 0) {
+          html += `
+            <div class="p-3 rounded-xl bg-orange-50 border-2 border-orange-500 text-xs font-bold text-orange-900">
+              ⏳ <strong>대기/지원 인원 (공정 수보다 인원이 많음):</strong> ${esc(sched.idleWorkers.join(", "))}
+            </div>
+          `;
+        }
+        box.classList.remove("hidden");
+        box.innerHTML = html;
+      }
+
+      function renderWorkerChips(sched) {
+        const wrap = document.getElementById("workerChips");
+        const clearBtn = document.getElementById("btnClearHighlight");
+        if (highlightedWorker !== null && highlightedWorker >= sched.workerCount) {
+          highlightedWorker = null;
+        }
+        clearBtn.classList.toggle("hidden", highlightedWorker === null);
+
+        let html = "";
+        sched.workerOrderBySlot1.forEach((wIdx, orderIdx) => {
+          const ws = sched.workerStates[wIdx];
+          const isSel = highlightedWorker === wIdx;
+          const slot1 = sched.workerSlots[wIdx][0];
+          const pTag = slot1 && slot1.procNum && slot1.editType !== "early_leave" ? `${slot1.procNum}번` : "대기";
+
+          let stateCls = "bg-slate-50 border-slate-200 text-slate-800";
+          if (ws.status === "absent") stateCls = "bg-red-50 border-red-400 text-red-900";
+          else if (ws.status === "sub") stateCls = "bg-pink-50 border-pink-400 text-pink-900";
+          else if (ws.status === "fixed_proc") stateCls = "bg-orange-50 border-orange-400 text-orange-900";
+
+          const finalCls = isSel
+            ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+            : stateCls;
+
+          html += `
+            <button type="button" data-chip-widx="${wIdx}" class="px-2.5 py-1.5 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 ${finalCls}">
+              <span class="text-[10px] opacity-65">${pTag}</span>
+              <span>${esc(ws.activeName)}</span>
+            </button>
+          `;
+        });
+        wrap.innerHTML = html;
+        wrap.querySelectorAll("[data-chip-widx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-chip-widx"));
+            highlightedWorker = highlightedWorker === idx ? null : idx;
+            renderAll();
+          });
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. 뷰 1: 작업자별 보기 (1타임 공정 번호순 정렬)
+      // -----------------------------------------------------------------------
+      function renderWorkerCards(sched) {
+        const container = document.getElementById("scheduleContainer");
+        if (!sched.isWorking) {
+          container.innerHTML = `
+            <div class="py-10 text-center">
+              <div class="text-3xl mb-2">🛑</div>
+              <strong class="text-base font-extrabold text-slate-800">오늘은 휴무일입니다</strong>
+              <p class="text-xs text-slate-500 mt-1">기존 순번은 다음 근무일로 자동 이월되며, 특근 시 상단에서 ‘특근 근무’로 전환하세요.</p>
+            </div>
+          `;
+          return;
+        }
+
+        let html = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">`;
+        sched.workerOrderBySlot1.forEach((wIdx) => {
+          const ws = sched.workerStates[wIdx];
+          const slots = sched.workerSlots[wIdx];
+          const isDimmed = highlightedWorker !== null && highlightedWorker !== wIdx;
+          const isHigh = highlightedWorker === wIdx;
+
+          let cardBorder = "border-slate-200 bg-white";
+          if (ws.status === "absent") cardBorder = "border-2 border-red-500 bg-red-50/40";
+          else if (ws.status === "sub") cardBorder = "border-2 border-pink-500 bg-pink-50/40";
+          else if (ws.status === "fixed_proc") cardBorder = "border-2 border-orange-500 bg-orange-50/40";
+
+          let statusBtnCls = "bg-slate-100 text-slate-700 border border-slate-300";
+          let statusBtnTxt = "출근중 ▾";
+          if (ws.status === "absent") {
+            statusBtnCls = "bg-red-600 text-white";
+            statusBtnTxt = "🚨 결원 ▾";
+          } else if (ws.status === "sub") {
+            statusBtnCls = "bg-pink-600 text-white";
+            statusBtnTxt = `🔄 ${ws.subName} ▾`;
+          } else if (ws.status === "fixed_proc") {
+            statusBtnCls = "bg-orange-600 text-white";
+            statusBtnTxt = `🔒 ${ws.fixedProcNum}번 고정 ▾`;
+          }
+
+          let slotsHtml = "";
+          for (let t = 0; t < 4; t++) {
+            const s = slots[t];
+            if (!s || (!s.procNum && !s.customProcName)) {
+              slotsHtml += `
+                <button type="button" data-slot-widx="${wIdx}" data-slot-t="${t}" class="p-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-left flex flex-col justify-between min-h-[62px]">
+                  <span class="text-[10px] font-extrabold text-slate-400">${TIME_LABELS[t]}</span>
+                  <span class="text-xs font-extrabold text-slate-500">${ws.status === "absent" ? "결원" : "대기/지원"}</span>
+                </button>
+              `;
+              continue;
+            }
+
+            if (s.editType === "early_leave") {
+              slotsHtml += `
+                <button type="button" data-slot-widx="${wIdx}" data-slot-t="${t}" class="p-2 rounded-xl border-2 border-dashed border-red-500 bg-red-50 text-left flex flex-col justify-between min-h-[62px]">
+                  <span class="text-[10px] font-extrabold text-red-700">${TIME_LABELS[t]}</span>
+                  <span class="text-xs font-extrabold text-red-700">🚪 조퇴</span>
+                </button>
+              `;
+              continue;
+            }
+
+            const pNum = s.procNum;
+            const pInfo = pNum ? getDisplayProcName(selectedDate, pNum, sched.ver) : { displayName: s.customProcName || "직접지정", isTemp: false };
+            const isTemp = pInfo.isTemp;
+
+            let slotCls = "border-slate-200 bg-slate-50 hover:border-slate-400";
+            let badgeCls = s.groupIdx === 0 ? "bg-blue-600" : (s.groupIdx === 1 ? "bg-emerald-600" : "bg-indigo-600");
+            if (isTemp) {
+              slotCls = "border-2 border-purple-500 bg-purple-50";
+              badgeCls = "bg-purple-600";
+            } else if (s.editType === "fixed") {
+              slotCls = "border-2 border-orange-500 bg-orange-50";
+              badgeCls = "bg-orange-600";
+            } else if (s.editType === "swap" || s.editType === "manual_proc") {
+              slotCls = "border-2 border-teal-500 bg-teal-50";
+              badgeCls = "bg-teal-600";
+            } else if (s.editType === "mid_sub" || s.editType === "sub") {
+              slotCls = "border-2 border-pink-500 bg-pink-50";
+              badgeCls = "bg-pink-600";
+            } else if (s.editType === "moved") {
+              slotCls = "border border-blue-400 bg-blue-50";
+            }
+
+            slotsHtml += `
+              <button type="button" data-slot-widx="${wIdx}" data-slot-t="${t}" class="p-2 rounded-xl border text-left flex flex-col justify-between min-h-[62px] ${slotCls}">
+                <div class="flex items-center justify-between gap-1 text-[10px] font-extrabold text-slate-500">
+                  <span>${TIME_LABELS[t]}</span>
+                  ${s.editNote ? `<span class="truncate text-[9px] font-extrabold text-slate-700">${esc(s.editNote)}</span>` : ""}
+                </div>
+                <div class="flex items-center gap-1.5 min-w-0 mt-1">
+                  ${pNum ? `<span class="min-w-[20px] h-5 px-1 rounded-md ${badgeCls} text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">${pNum}</span>` : ""}
+                  <span class="text-xs font-extrabold text-slate-900 truncate">${esc(pInfo.displayName)}</span>
+                </div>
+              </button>
+            `;
+          }
+
+          html += `
+            <div class="rounded-2xl border p-3 transition ${cardBorder} ${isDimmed ? "opacity-30" : ""} ${isHigh ? "ring-2 ring-blue-600 border-slate-900" : ""}">
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-base font-extrabold text-slate-900 truncate ${ws.status === "absent" ? "line-through text-red-600" : ""}">${esc(ws.activeName)}</span>
+                </div>
+                <button type="button" data-ws-widx="${wIdx}" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold truncate max-w-[140px] ${statusBtnCls}">
+                  ${esc(statusBtnTxt)}
+                </button>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                ${slotsHtml}
+              </div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+        container.innerHTML = html;
+
+        container.querySelectorAll("[data-ws-widx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openWorkerStatusModal(Number(btn.getAttribute("data-ws-widx")));
+          });
+        });
+        container.querySelectorAll("[data-slot-widx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openSlotEditModal(
+              Number(btn.getAttribute("data-slot-widx")),
+              Number(btn.getAttribute("data-slot-t"))
+            );
+          });
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. 뷰 2: 공정별 보기
+      // -----------------------------------------------------------------------
+      function renderProcessTable(sched) {
+        const container = document.getElementById("scheduleContainer");
+        if (!sched.isWorking) {
+          container.innerHTML = `<div class="py-10 text-center text-sm font-bold text-slate-500">🛑 휴무일입니다.</div>`;
+          return;
+        }
+
+        let rowsHtml = "";
+        for (let pNum = 1; pNum <= sched.procCount; pNum++) {
+          const pInfo = getDisplayProcName(selectedDate, pNum, sched.ver);
+          let cellsHtml = "";
+          for (let t = 0; t < 4; t++) {
+            const entries = sched.procSlots[pNum][t];
+            if (entries.length === 0) {
+              cellsHtml += `
+                <td class="p-1.5">
+                  <div class="min-h-[48px] rounded-xl border-2 border-red-500 bg-red-600 text-white text-xs font-extrabold flex items-center justify-center">
+                    🚨 결원
+                  </div>
+                </td>
+              `;
+            } else {
+              const first = entries[0];
+              const isHigh = highlightedWorker !== null && entries.some((e) => e.wIdx === highlightedWorker);
+              const isDim = highlightedWorker !== null && !isHigh && first.wIdx !== undefined;
+
+              let cCls = "border-slate-200 bg-slate-50 text-slate-800";
+              if (first.kind === "off") cCls = "border-dashed border-slate-400 bg-hatch text-slate-600";
+              else if (first.kind === "fixed_sub" || first.kind === "fixed") cCls = "border-2 border-orange-500 bg-orange-50 text-orange-900";
+              else if (first.kind === "swap" || first.kind === "manual_proc") cCls = "border-2 border-teal-500 bg-teal-50 text-teal-900";
+              else if (first.kind === "sub" || first.kind === "mid_sub") cCls = "border-2 border-pink-500 bg-pink-50 text-pink-900";
+              else if (first.kind === "moved") cCls = "border-blue-400 bg-blue-50 text-blue-900";
+
+              const labelTxt = entries.map((e) => e.label).join(", ");
+              cellsHtml += `
+                <td class="p-1.5">
+                  <button type="button" ${first.wIdx !== undefined ? `data-pcell-widx="${first.wIdx}" data-pcell-t="${t}"` : ""} class="w-full min-h-[48px] px-2 py-1.5 rounded-xl border text-xs font-extrabold flex flex-col items-center justify-center ${cCls} ${isDim ? "opacity-25" : ""} ${isHigh ? "ring-2 ring-blue-600 border-slate-900" : ""}">
+                    <span class="truncate max-w-full">${esc(labelTxt)}</span>
+                  </button>
+                </td>
+              `;
+            }
+          }
+
+          rowsHtml += `
+            <tr class="border-b border-slate-100">
+              <td class="sticky left-0 z-10 bg-white border-r border-slate-200 p-2 min-w-[115px]">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-md ${pInfo.isTemp ? "bg-purple-600" : "bg-slate-800"} text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">${pNum}</span>
+                  <span class="text-xs font-extrabold ${pInfo.isTemp ? "text-purple-700" : "text-slate-900"} truncate">${esc(pInfo.displayName)}</span>
+                </div>
+              </td>
+              ${cellsHtml}
+            </tr>
+          `;
+        }
+
+        container.innerHTML = `
+          <div class="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">
+            <table class="w-full min-w-[560px] border-collapse">
+              <thead>
+                <tr class="border-b-2 border-slate-200 text-xs font-extrabold text-slate-500">
+                  <th class="sticky left-0 z-10 bg-white border-r border-slate-200 p-2 text-left">공정명</th>
+                  <th class="p-2 text-center">1타임</th>
+                  <th class="p-2 text-center">2타임</th>
+                  <th class="p-2 text-center">3타임</th>
+                  <th class="p-2 text-center">4타임</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+
+        container.querySelectorAll("[data-pcell-widx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openSlotEditModal(
+              Number(btn.getAttribute("data-pcell-widx")),
+              Number(btn.getAttribute("data-pcell-t"))
+            );
+          });
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. 뷰 3: 주간 요약 (좌측 고정 작업자 열 제거 + 칸 내부에 이름과 배정 통합 표시)
+      // -----------------------------------------------------------------------
+      function renderWeeklyTable() {
+        const container = document.getElementById("scheduleContainer");
+        const dow = getDow(selectedDate);
+        const sunStr = addDays(selectedDate, -dow);
+        const weekDates = Array.from({ length: 7 }, (_, i) => addDays(sunStr, i));
+        const weekSchedules = weekDates.map((d) => computeDaySchedule(d));
+        const shiftInfo = getShiftInfo(selectedDate);
+
+        const maxRows = Math.max(...weekSchedules.map((s) => s.workerCount), 1);
+        const activeTargetName = highlightedWorker !== null
+          ? (computeDaySchedule(selectedDate).ver.workers[highlightedWorker] || "")
+          : "";
+
+        let headHtml = "";
+        weekSchedules.forEach((ws) => {
+          const isSel = ws.dateStr === selectedDate;
+          headHtml += `
+            <th class="p-1.5 min-w-[96px] text-center">
+              <button type="button" data-week-date="${ws.dateStr}" class="w-full py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 ${isSel ? "bg-slate-900 text-white" : "hover:bg-slate-100 text-slate-800"}">
+                <span class="text-xs font-extrabold">${formatMD(ws.dateStr)}(${DOW_KO[ws.dow]})</span>
+                <span class="text-[10px] font-bold ${isSel ? "text-slate-300" : (ws.isWorking ? "text-blue-600" : "text-red-500")}">
+                  ${ws.isWorking ? `${ws.dayType === "special" ? "특근" : "정규"} ${ws.cycleDay}일` : "휴무"}
+                </span>
+                ${ws.isEdited ? `<span class="text-[9px] font-extrabold ${isSel ? "text-amber-300" : "text-purple-600"}">✨ 편집됨</span>` : ""}
+              </button>
+            </th>
+          `;
+        });
+
+        let bodyHtml = "";
+        for (let rowIdx = 0; rowIdx < maxRows; rowIdx++) {
+          let rowCells = "";
+          weekSchedules.forEach((ws) => {
+            if (!ws.isWorking) {
+              rowCells += `
+                <td class="p-1">
+                  <div class="h-14 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-bold flex items-center justify-center">휴무</div>
+                </td>
+              `;
+              return;
+            }
+
+            if (rowIdx >= ws.workerOrderBySlot1.length) {
+              rowCells += `
+                <td class="p-1">
+                  <div class="h-14 rounded-xl border border-dashed border-slate-200 text-slate-300 text-xs flex items-center justify-center">-</div>
+                </td>
+              `;
+              return;
+            }
+
+            const wIdx = ws.workerOrderBySlot1[rowIdx];
+            const wState = ws.workerStates[wIdx];
+            const slots = ws.workerSlots[wIdx];
+            const isNameMatched = activeTargetName && wState.origName === activeTargetName;
+            const isDim = activeTargetName && !isNameMatched;
+
+            if (wState.status === "absent") {
+              rowCells += `
+                <td class="p-1">
+                  <button type="button" data-week-date="${ws.dateStr}" class="w-full h-14 px-1.5 rounded-xl border-2 border-red-400 bg-red-50 text-red-700 flex flex-col items-center justify-center ${isDim ? "opacity-25" : ""} ${isNameMatched ? "ring-2 ring-blue-600" : ""}">
+                    <span class="text-[11px] font-extrabold truncate max-w-full">${esc(wState.origName)}</span>
+                    <span class="text-[10px] font-extrabold">결원</span>
+                  </button>
+                </td>
+              `;
+              return;
+            }
+
+            const seqNums = slots.map((s) => (s && s.procNum && s.editType !== "early_leave" ? s.procNum : "-")).join("·");
+            const hasTemp = slots.some((s) => s && s.procNum && getDisplayProcName(ws.dateStr, s.procNum, ws.ver).isTemp);
+            const hasSwap = slots.some((s) => s && (s.editType === "swap" || s.editType === "manual_proc"));
+            const hasSub = wState.status === "sub" || slots.some((s) => s && s.editType === "mid_sub");
+            const hasFixed = wState.status === "fixed_proc";
+            const hasMoved = slots.some((s) => s && s.editType === "moved");
+
+            let boxCls = "border-slate-200 bg-slate-50 text-slate-800";
+            let tagTxt = "";
+            if (hasSub) {
+              boxCls = "border-2 border-pink-400 bg-pink-50 text-pink-900";
+              tagTxt = "대체";
+            } else if (hasFixed) {
+              boxCls = "border-2 border-orange-400 bg-orange-50 text-orange-900";
+              tagTxt = "고정";
+            } else if (hasTemp) {
+              boxCls = "border-2 border-purple-400 bg-purple-50 text-purple-900";
+              tagTxt = "임시";
+            } else if (hasSwap) {
+              boxCls = "border-2 border-teal-400 bg-teal-50 text-teal-900";
+              tagTxt = "수정";
+            } else if (hasMoved) {
+              boxCls = "border border-blue-400 bg-blue-50 text-blue-900";
+              tagTxt = "이동";
+            } else if (slots[0] && slots[0].groupIdx === 1) {
+              boxCls = "border-emerald-200 bg-emerald-50 text-emerald-900";
+            } else if (slots[0] && slots[0].groupIdx === 0) {
+              boxCls = "border-blue-200 bg-blue-50 text-blue-900";
+            }
+
+            rowCells += `
+              <td class="p-1">
+                <button type="button" data-week-date="${ws.dateStr}" class="w-full min-h-[56px] px-1.5 py-1 rounded-xl border flex flex-col items-center justify-center gap-0.5 ${boxCls} ${isDim ? "opacity-25" : ""} ${isNameMatched ? "ring-2 ring-blue-600" : ""}">
+                  <span class="text-[11px] font-extrabold text-slate-800 truncate max-w-full">${esc(wState.activeName)}</span>
+                  <span class="text-xs font-extrabold tracking-tight">${esc(seqNums)}</span>
+                  ${tagTxt ? `<span class="text-[9px] font-extrabold opacity-80">${tagTxt}</span>` : ""}
+                </button>
+              </td>
+            `;
+          });
+          bodyHtml += `<tr class="border-b border-slate-100">${rowCells}</tr>`;
+        }
+
+        container.innerHTML = `
+          <div class="mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <strong class="text-xs font-extrabold text-slate-900">${shiftInfo.rangeLabel}</strong>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${shiftInfo.isPm ? "bg-indigo-50 text-indigo-700 border-indigo-300" : "bg-sky-50 text-sky-700 border-sky-300"}">
+                ${shiftInfo.icon} 이번 주 ${shiftInfo.label}
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btnPrevWeek" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold">← 이전 주</button>
+              <button type="button" id="btnNextWeek" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold">다음 주 →</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">
+            <table class="w-full min-w-[680px] border-collapse">
+              <thead>
+                <tr class="border-b-2 border-slate-200">${headHtml}</tr>
+              </thead>
+              <tbody>${bodyHtml}</tbody>
+            </table>
+          </div>
+        `;
+
+        document.getElementById("btnPrevWeek").addEventListener("click", () => selectDate(addDays(selectedDate, -7)));
+        document.getElementById("btnNextWeek").addEventListener("click", () => selectDate(addDays(selectedDate, 7)));
+        container.querySelectorAll("[data-week-date]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectDate(btn.getAttribute("data-week-date"));
+          });
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 10. 모달 1: 공정 고정 · 임시 공정명 변경
+      // -----------------------------------------------------------------------
+      function openFixedModal() {
+        const ver = getActiveVersionForDate(selectedDate);
+        const curRules = appData.fixedProcs[selectedDate] || {};
+        const curTemps = appData.tempProcNames[selectedDate] || {};
+        fixedDraft = {
+          ver,
+          note: appData.dayNotes[selectedDate] || "",
+          procs: {}
+        };
+        for (let p = 1; p <= ver.processes.length; p++) {
+          const r = curRules[p] || { mode: "rotate", subName: "", workerIdx: 0 };
+          fixedDraft.procs[p] = {
+            mode: r.mode || "rotate",
+            subName: r.subName || "",
+            workerIdx: Number.isInteger(Number(r.workerIdx)) ? Number(r.workerIdx) : 0,
+            tempName: curTemps[p] || ""
+          };
+        }
+        document.getElementById("fixedModalSub").textContent = `${formatKoDate(selectedDate)} 당일 한정 적용`;
+        document.getElementById("fixedDayNoteInput").value = fixedDraft.note;
+        renderFixedModalBody();
+        document.getElementById("fixedModal").classList.remove("hidden");
+      }
+
+      function renderFixedModalBody() {
+        if (!fixedDraft) return;
+        const ver = fixedDraft.ver;
+        const list = document.getElementById("fixedModalList");
+        let html = "";
+
+        for (let p = 1; p <= ver.processes.length; p++) {
+          const item = fixedDraft.procs[p];
+          const baseName = ver.processes[p - 1] || `공정_${p}`;
+          const workerOpts = ver.workers.map((w, idx) =>
+            `<option value="${idx}" ${item.workerIdx === idx ? "selected" : ""}>${idx + 1}. ${esc(w)}</option>`
+          ).join("");
+
+          html += `
+            <div class="p-3 rounded-xl bg-white border ${item.mode !== "rotate" ? "border-orange-400 bg-orange-50/40" : "border-slate-200"} flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-6 h-6 rounded-lg bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">${p}</span>
+                  <strong class="text-sm font-extrabold text-slate-900">${esc(baseName)}</strong>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-f-p="${p}" data-f-mode="rotate" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border ${item.mode === "rotate" ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-300"}">일반순환</button>
+                  <button type="button" data-f-p="${p}" data-f-mode="sub" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border ${item.mode === "sub" ? "bg-orange-600 text-white border-orange-600" : "bg-white text-slate-600 border-slate-300"}">대체고정</button>
+                  <button type="button" data-f-p="${p}" data-f-mode="worker" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border ${item.mode === "worker" ? "bg-orange-600 text-white border-orange-600" : "bg-white text-slate-600 border-slate-300"}">작업자고정</button>
+                  <button type="button" data-f-p="${p}" data-f-mode="off" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border ${item.mode === "off" ? "bg-slate-600 text-white border-slate-600" : "bg-white text-slate-600 border-slate-300"}">미가동</button>
+                </div>
+              </div>
+
+              ${item.mode === "sub" ? `
+                <input type="text" data-f-sub="${p}" value="${esc(item.subName)}" placeholder="고정 투입할 대체 인력 이름 입력" class="w-full px-3 py-1.5 rounded-lg border border-orange-300 bg-white text-xs font-bold" />
+              ` : ""}
+              ${item.mode === "worker" ? `
+                <select data-f-worker="${p}" class="w-full px-3 py-1.5 rounded-lg border border-orange-300 bg-white text-xs font-bold">${workerOpts}</select>
+              ` : ""}
+
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold text-purple-700 shrink-0">임시 공정명:</span>
+                <input type="text" data-f-temp="${p}" value="${esc(item.tempName)}" placeholder="변경 시만 입력 (예: 포장)" class="flex-1 px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50/40 text-xs font-bold" />
+              </div>
+            </div>
+          `;
+        }
+        list.innerHTML = html;
+
+        const activeCount = Object.values(fixedDraft.procs).filter((x) => x.mode !== "rotate" || x.tempName.trim()).length;
+        document.getElementById("fixedModalPreview").innerHTML =
+          `<strong>설정된 항목: ${activeCount}개</strong> · 저장 시 당일 배정에 즉시 반영됩니다.`;
+
+        list.querySelectorAll("[data-f-mode]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const p = Number(btn.getAttribute("data-f-p"));
+            fixedDraft.procs[p].mode = btn.getAttribute("data-f-mode");
+            renderFixedModalBody();
+          });
+        });
+        list.querySelectorAll("[data-f-sub]").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            fixedDraft.procs[Number(inp.getAttribute("data-f-sub"))].subName = inp.value;
+          });
+        });
+        list.querySelectorAll("[data-f-worker]").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            fixedDraft.procs[Number(sel.getAttribute("data-f-worker"))].workerIdx = Number(sel.value);
+          });
+        });
+        list.querySelectorAll("[data-f-temp]").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            fixedDraft.procs[Number(inp.getAttribute("data-f-temp"))].tempName = inp.value;
+          });
+        });
+      }
+
+      function saveFixedModal() {
+        if (!fixedDraft) return;
+        const nextRules = {};
+        const nextTemps = {};
+        const usedWorkers = new Set();
+
+        for (let p = 1; p <= fixedDraft.ver.processes.length; p++) {
+          const item = fixedDraft.procs[p];
+          if (item.mode === "off") {
+            nextRules[p] = { mode: "off" };
+          } else if (item.mode === "sub") {
+            nextRules[p] = { mode: "sub", subName: item.subName.trim() || "대체인력" };
+          } else if (item.mode === "worker") {
+            if (usedWorkers.has(item.workerIdx)) {
+              showToast("같은 작업자를 2개 공정에 동시 고정할 수 없습니다.", "⚠️");
+              return;
+            }
+            usedWorkers.add(item.workerIdx);
+            nextRules[p] = { mode: "worker", workerIdx: item.workerIdx };
+          }
+          if (item.tempName.trim()) {
+            nextTemps[p] = item.tempName.trim();
+          }
+        }
+
+        if (Object.keys(nextRules).length > 0) appData.fixedProcs[selectedDate] = nextRules;
+        else delete appData.fixedProcs[selectedDate];
+
+        if (Object.keys(nextTemps).length > 0) appData.tempProcNames[selectedDate] = nextTemps;
+        else delete appData.tempProcNames[selectedDate];
+
+        const noteTxt = document.getElementById("fixedDayNoteInput").value.trim();
+        if (noteTxt) appData.dayNotes[selectedDate] = noteTxt;
+        else delete appData.dayNotes[selectedDate];
+
+        document.getElementById("fixedModal").classList.add("hidden");
+        saveData("공정 고정 및 임시 공정명 변경을 적용했습니다.");
+      }
+
+      // -----------------------------------------------------------------------
+      // 11. 모달 2: 작업자 종일 상태 변경
+      // -----------------------------------------------------------------------
+      function openWorkerStatusModal(wIdx) {
+        const sched = computeDaySchedule(selectedDate);
+        const ws = sched.workerStates[wIdx];
+        wsDraft = {
+          wIdx,
+          ver: sched.ver,
+          choice: ws.status === "fixed_proc" ? "fixed" : ws.status,
+          subName: ws.subName || "",
+          fixedProcNum: ws.fixedProcNum || 1
+        };
+
+        document.getElementById("wsModalTitle").textContent = `${ws.origName} — 당일 상태 변경`;
+        document.getElementById("wsModalInfo").textContent =
+          `오늘 배정: ${sched.workerSlots[wIdx].map((s, i) => `${i + 1}T:${s && s.procNum ? `${s.procNum}번` : "-"}`).join(" / ")}`;
+        document.getElementById("wsSubName").value = wsDraft.subName;
+
+        const procSel = document.getElementById("wsFixedProcSel");
+        procSel.innerHTML = sched.ver.processes.map((pname, idx) =>
+          `<option value="${idx + 1}" ${wsDraft.fixedProcNum === idx + 1 ? "selected" : ""}>${idx + 1}. ${esc(pname)}</option>`
+        ).join("");
+
+        renderWsModalState();
+        document.getElementById("workerStatusModal").classList.remove("hidden");
+      }
+
+      function renderWsModalState() {
+        if (!wsDraft) return;
+        document.querySelectorAll(".ws-choice-btn").forEach((btn) => {
+          const act = btn.getAttribute("data-ws-choice") === wsDraft.choice;
+          btn.className = act
+            ? "ws-choice-btn py-3 px-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-900 text-xs font-extrabold"
+            : "ws-choice-btn py-3 px-2 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs font-extrabold";
+        });
+        document.getElementById("wsSubBox").classList.toggle("hidden", wsDraft.choice !== "sub");
+        document.getElementById("wsFixedBox").classList.toggle("hidden", wsDraft.choice !== "fixed");
+      }
+
+      function saveWorkerStatus() {
+        if (!wsDraft) return;
+        const wIdx = wsDraft.wIdx;
+        if (!appData.overrides[selectedDate]) appData.overrides[selectedDate] = {};
+        if (!appData.fixedProcs[selectedDate]) appData.fixedProcs[selectedDate] = {};
+
+        // 기존 해당 작업자의 공정 고정 제거
+        Object.keys(appData.fixedProcs[selectedDate]).forEach((pKey) => {
+          const r = appData.fixedProcs[selectedDate][pKey];
+          if (r && r.mode === "worker" && Number(r.workerIdx) === wIdx) {
+            delete appData.fixedProcs[selectedDate][pKey];
+          }
+        });
+
+        if (wsDraft.choice === "present") {
+          delete appData.overrides[selectedDate][wIdx];
+        } else if (wsDraft.choice === "absent") {
+          appData.overrides[selectedDate][wIdx] = { status: "absent", subName: "" };
+        } else if (wsDraft.choice === "sub") {
+          const sName = document.getElementById("wsSubName").value.trim() || "대체자";
+          appData.overrides[selectedDate][wIdx] = { status: "sub", subName: sName };
+        } else if (wsDraft.choice === "fixed") {
+          delete appData.overrides[selectedDate][wIdx];
+          const pNum = Number(document.getElementById("wsFixedProcSel").value);
+          appData.fixedProcs[selectedDate][pNum] = { mode: "worker", workerIdx: wIdx };
+        }
+
+        if (Object.keys(appData.overrides[selectedDate]).length === 0) delete appData.overrides[selectedDate];
+        if (Object.keys(appData.fixedProcs[selectedDate]).length === 0) delete appData.fixedProcs[selectedDate];
+
+        document.getElementById("workerStatusModal").classList.add("hidden");
+        saveData("작업자 당일 상태를 변경했습니다.");
+      }
+
+      // -----------------------------------------------------------------------
+      // 12. 모달 3: 타임 칸 개별 편집
+      // -----------------------------------------------------------------------
+      function openSlotEditModal(wIdx, tIdx) {
+        const sched = computeDaySchedule(selectedDate);
+        const ws = sched.workerStates[wIdx];
+        const curSlot = sched.workerSlots[wIdx][tIdx];
+
+        slotDraft = {
+          wIdx,
+          tIdx,
+          ver: sched.ver,
+          mode: "swap",
+          swapScope: "single",
+          manualScope: "single"
+        };
+
+        document.getElementById("slotModalTitle").textContent = `${ws.origName} · ${TIME_LABELS[tIdx]} 편집`;
+        const curProcTxt = curSlot && curSlot.procNum
+          ? `${curSlot.procNum}. ${getDisplayProcName(selectedDate, curSlot.procNum, sched.ver).displayName}`
+          : "배정 없음";
+        document.getElementById("slotModalCurrentBox").innerHTML =
+          `현재 배정: <strong>${esc(curProcTxt)}</strong>`;
+
+        // 맞교대 대상 셀렉트
+        const swapSel = document.getElementById("slotSwapTarget");
+        swapSel.innerHTML = sched.ver.workers.map((wName, idx) => {
+          if (idx === wIdx) return "";
+          const tSlot = sched.workerSlots[idx][tIdx];
+          const tProc = tSlot && tSlot.procNum ? `${tSlot.procNum}번` : "대기";
+          return `<option value="${idx}">${esc(wName)} (현재 ${TIME_LABELS[tIdx]}: ${tProc})</option>`;
+        }).join("");
+
+        document.getElementById("slotEarlyDesc").textContent =
+          `${ws.origName} 작업자를 ${TIME_LABELS[tIdx]}부터 퇴근(조퇴) 처리합니다.`;
+        document.getElementById("slotMidSubDesc").textContent =
+          `${TIME_LABELS[tIdx]}~4타임 구간을 대신 투입할 작업자 이름:`;
+        document.getElementById("slotMidSubName").value = "";
+
+        const manSel = document.getElementById("slotManualProcSel");
+        manSel.innerHTML = sched.ver.processes.map((pname, idx) =>
+          `<option value="${idx + 1}">${idx + 1}. ${esc(pname)}</option>`
+        ).join("") + `<option value="custom">✏️ 직접 공정명 입력</option>`;
+        document.getElementById("slotCustomProcWrap").classList.add("hidden");
+
+        renderSlotModalMode();
+        document.getElementById("slotEditModal").classList.remove("hidden");
+      }
+
+      function renderSlotModalMode() {
+        if (!slotDraft) return;
+        document.querySelectorAll(".slot-mode-btn").forEach((btn) => {
+          const act = btn.getAttribute("data-slot-mode") === slotDraft.mode;
+          btn.className = act
+            ? "slot-mode-btn py-3 px-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-900 text-xs font-extrabold"
+            : "slot-mode-btn py-3 px-2 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs font-extrabold";
+        });
+        document.getElementById("slotPaneSwap").classList.toggle("hidden", slotDraft.mode !== "swap");
+        document.getElementById("slotPaneEarly").classList.toggle("hidden", slotDraft.mode !== "early_leave");
+        document.getElementById("slotPaneMidSub").classList.toggle("hidden", slotDraft.mode !== "mid_sub");
+        document.getElementById("slotPaneManual").classList.toggle("hidden", slotDraft.mode !== "manual_proc");
+
+        document.querySelectorAll(".swap-scope-btn").forEach((btn) => {
+          const act = btn.getAttribute("data-swap-scope") === slotDraft.swapScope;
+          btn.className = act
+            ? "swap-scope-btn py-2 px-1 rounded-xl border-2 border-teal-600 bg-teal-600 text-white text-[11px] font-extrabold"
+            : "swap-scope-btn py-2 px-1 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-[11px] font-extrabold";
+        });
+        document.querySelectorAll(".manual-scope-btn").forEach((btn) => {
+          const act = btn.getAttribute("data-manual-scope") === slotDraft.manualScope;
+          btn.className = act
+            ? "manual-scope-btn py-2 px-2 rounded-xl border-2 border-teal-600 bg-teal-600 text-white text-xs font-extrabold"
+            : "manual-scope-btn py-2 px-2 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-xs font-extrabold";
+        });
+      }
+
+      function saveSlotEdit() {
+        if (!slotDraft) return;
+        const { wIdx, tIdx, mode } = slotDraft;
+        if (!appData.slotEdits[selectedDate]) appData.slotEdits[selectedDate] = {};
+        const dayEdits = appData.slotEdits[selectedDate];
+        if (!dayEdits[wIdx]) dayEdits[wIdx] = {};
+
+        if (mode === "swap") {
+          const targetIdx = Number(document.getElementById("slotSwapTarget").value);
+          if (!dayEdits[targetIdx]) dayEdits[targetIdx] = {};
+          const times = slotDraft.swapScope === "all"
+            ? [0, 1, 2, 3]
+            : (slotDraft.swapScope === "remaining" ? [0, 1, 2, 3].filter((t) => t >= tIdx) : [tIdx]);
+          times.forEach((t) => {
+            dayEdits[wIdx][t] = { type: "swap", targetIdx };
+            dayEdits[targetIdx][t] = { type: "swap", targetIdx: wIdx };
+          });
+        } else if (mode === "early_leave") {
+          for (let t = tIdx; t < 4; t++) {
+            dayEdits[wIdx][t] = { type: "early_leave" };
+          }
+        } else if (mode === "mid_sub") {
+          const sName = document.getElementById("slotMidSubName").value.trim() || "대체자";
+          for (let t = tIdx; t < 4; t++) {
+            dayEdits[wIdx][t] = { type: "mid_sub", subName: sName };
+          }
+        } else if (mode === "manual_proc") {
+          const val = document.getElementById("slotManualProcSel").value;
+          const customName = document.getElementById("slotCustomProcInput").value.trim();
+          const times = slotDraft.manualScope === "remaining" ? [0, 1, 2, 3].filter((t) => t >= tIdx) : [tIdx];
+          times.forEach((t) => {
+            dayEdits[wIdx][t] = val === "custom"
+              ? { type: "manual_proc", procNum: null, customProcName: customName || "직접지정" }
+              : { type: "manual_proc", procNum: Number(val), customProcName: "" };
+          });
+        }
+
+        document.getElementById("slotEditModal").classList.add("hidden");
+        saveData("타임 개별 편집 내용을 적용했습니다.");
+      }
+
+      // -----------------------------------------------------------------------
+      // 13. 모달 4: ⚙️ 명단·공정 편집 (가변 인원·공정 추가/삭제 + 시작 순번 선택)
+      // -----------------------------------------------------------------------
+      function openSettingsModal() {
+        const curVer = getActiveVersionForDate(selectedDate);
+        settingsDraft = {
+          effectiveDate: selectedDate,
+          workers: curVer.workers.slice(),
+          processes: curVer.processes.slice(),
+          rotationMode: curVer.rotationMode,
+          customGroupsText: getVersionGroups(curVer).map((g) => g.join(", ")),
+          startMode: "inherit"
+        };
+        renderSettingsInputs();
+        document.getElementById("importJsonBox").classList.add("hidden");
+        document.getElementById("settingsModal").classList.remove("hidden");
+      }
+
+      function updateSettingsEffectiveBanner() {
+        if (!settingsDraft) return;
+        const eff = settingsDraft.effectiveDate;
+        document.getElementById("settingsEffectiveDateInput").value = eff;
+        document.getElementById("settingsEffectiveBadge").textContent =
+          `📌 적용 기준일: ${eff} (이 날짜 이전 이력은 그대로 보존됩니다)`;
+
+        const isInherit = settingsDraft.startMode !== "reset";
+        document.querySelectorAll(".start-mode-btn").forEach((b) => {
+          const act = b.getAttribute("data-start-mode") === settingsDraft.startMode;
+          b.className = act
+            ? "start-mode-btn p-2.5 rounded-xl border-2 border-amber-600 bg-amber-600 text-white text-left flex flex-col gap-0.5"
+            : "start-mode-btn p-2.5 rounded-xl border-2 border-amber-200 bg-white text-amber-950 text-left flex flex-col gap-0.5";
+        });
+
+        const procCount = Math.max(1, settingsDraft.processes.length);
+        const offset = isInherit ? calculateInheritedOffset(eff, settingsDraft.workers, settingsDraft.processes) : 0;
+        const previewPairs = settingsDraft.workers.slice(0, Math.min(3, settingsDraft.workers.length)).map((w, idx) => {
+          const nm = (w || "").trim() || `작업자${idx + 1}`;
+          if (idx >= procCount) return `${nm}→대기`;
+          const pNum = (((idx + offset) % procCount) + procCount) % procCount + 1;
+          const pName = (settingsDraft.processes[pNum - 1] || "").trim() || `${pNum}번`;
+          return `${nm}→${pNum}.${pName}`;
+        }).join(" / ");
+
+        document.getElementById("settingsStartPreview").textContent =
+          `${isInherit ? "🔗 전날 흐름 이어받기 시" : "1️⃣ 1번부터 리셋 시"} ${eff} 1타임 예상: ${previewPairs}${settingsDraft.workers.length > 3 ? " …" : ""}`;
+      }
+
+      function updateSettingsCountMismatchNotice() {
+        if (!settingsDraft) return;
+        const wLen = settingsDraft.workers.length;
+        const pLen = settingsDraft.processes.length;
+        const alertBox = document.getElementById("settingsCountMismatchAlert");
+        document.getElementById("editWorkersHeader").textContent = `작업자 명단 (${wLen}명)`;
+        document.getElementById("editProcsHeader").textContent = `기본 공정명 (${pLen}개)`;
+
+        if (wLen === pLen) {
+          alertBox.classList.add("hidden");
+        } else {
+          alertBox.classList.remove("hidden");
+          alertBox.textContent = wLen > pLen
+            ? `⚠️ 현재 작업자(${wLen}명)가 공정(${pLen}개)보다 ${wLen - pLen}명 많습니다. 초과 인원은 ‘대기/지원’으로 자동 배정됩니다.`
+            : `⚠️ 현재 작업자(${wLen}명)가 공정(${pLen}개)보다 ${pLen - wLen}명 적습니다. 미배정 공정은 ‘결원’ 경고로 표시됩니다.`;
+        }
+      }
+
+      function renderSettingsInputs() {
+        if (!settingsDraft) return;
+        updateSettingsEffectiveBanner();
+        updateSettingsCountMismatchNotice();
+
+        const canDelWorker = settingsDraft.workers.length > 1;
+        document.getElementById("editWorkersList").innerHTML = settingsDraft.workers.map((w, idx) => `
+          <div class="flex items-center gap-1.5">
+            <span class="w-5 text-right text-xs font-extrabold text-slate-400 shrink-0">${idx + 1}</span>
+            <input type="text" data-set-w="${idx}" value="${esc(w)}" maxlength="15" placeholder="작업자 ${idx + 1}" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold" />
+            ${canDelWorker ? `<button type="button" data-del-w="${idx}" class="w-7 h-7 rounded-lg bg-red-50 text-red-600 border border-red-200 text-xs font-extrabold shrink-0">✕</button>` : ""}
+          </div>
+        `).join("");
+
+        const canDelProc = settingsDraft.processes.length > 1;
+        document.getElementById("editProcsList").innerHTML = settingsDraft.processes.map((p, idx) => `
+          <div class="flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-md bg-slate-800 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
+            <input type="text" data-set-p="${idx}" value="${esc(p)}" maxlength="18" placeholder="공정 ${idx + 1}" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold" />
+            ${canDelProc ? `<button type="button" data-del-p="${idx}" class="w-7 h-7 rounded-lg bg-red-50 text-red-600 border border-red-200 text-xs font-extrabold shrink-0">✕</button>` : ""}
+          </div>
+        `).join("");
+
+        document.querySelectorAll("[data-set-w]").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            settingsDraft.workers[Number(inp.getAttribute("data-set-w"))] = inp.value;
+            updateSettingsEffectiveBanner();
+          });
+        });
+        document.querySelectorAll("[data-del-w]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (settingsDraft.workers.length <= 1) return;
+            settingsDraft.workers.splice(Number(btn.getAttribute("data-del-w")), 1);
+            renderSettingsInputs();
+          });
+        });
+        document.querySelectorAll("[data-set-p]").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            settingsDraft.processes[Number(inp.getAttribute("data-set-p"))] = inp.value;
+            updateSettingsEffectiveBanner();
+          });
+        });
+        document.querySelectorAll("[data-del-p]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (settingsDraft.processes.length <= 1) return;
+            settingsDraft.processes.splice(Number(btn.getAttribute("data-del-p")), 1);
+            settingsDraft.customGroupsText = buildDefaultOddEvenGroups(settingsDraft.processes.length).map((g) => g.join(", "));
+            renderSettingsInputs();
+          });
+        });
+
+        renderRotationEditor();
+        renderVersionHistoryList();
+
+        const isFlipped = appData.config.shiftFlipped;
+        document.getElementById("shiftBasisDesc").textContent = isFlipped
+          ? "현재: 11/29~12/5 오전조 · 12/6~12/12 오후조 (반전됨)"
+          : "현재: 11/29~12/5 오후조 · 12/6~12/12 오전조 (기본)";
+      }
+
+      function renderRotationEditor() {
+        if (!settingsDraft) return;
+        const mode = settingsDraft.rotationMode;
+        const procCount = Math.max(1, settingsDraft.processes.length);
+
+        document.querySelectorAll(".rot-mode-btn").forEach((b) => {
+          const act = b.getAttribute("data-rot-mode") === mode;
+          b.className = act
+            ? "rot-mode-btn py-2.5 px-1 rounded-xl border-2 border-blue-600 bg-blue-600 text-white text-[11px] font-extrabold"
+            : "rot-mode-btn py-2.5 px-1 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-[11px] font-extrabold";
+        });
+
+        const customEditor = document.getElementById("customGroupsEditor");
+        customEditor.classList.toggle("hidden", mode !== "custom");
+
+        const tag = document.getElementById("rotModeCurrentTag");
+        const preview = document.getElementById("rotModePreviewText");
+        if (mode === "odd_even") {
+          const g = buildDefaultOddEvenGroups(procCount);
+          tag.textContent = "홀/짝 분리";
+          preview.textContent = `적용 그룹: ${g.map((arr, idx) => `그룹${idx + 1}[${arr.join("·")}]`).join(" / ")}`;
+        } else if (mode === "sequential") {
+          tag.textContent = "전체 순차";
+          preview.textContent = `적용 순서: 1 → 2 → … → ${procCount}번 전체 순환`;
+        } else {
+          tag.textContent = "사용자 지정";
+          preview.textContent = `1~${procCount}번 공정을 그룹별로 배분하여 순환합니다.`;
+          document.getElementById("customGroupsHelpText").textContent =
+            `1~${procCount}번 공정 번호를 쉼표(,)로 구분해 빠짐없이 입력하세요.`;
+
+          const box = document.getElementById("customGroupInputs");
+          box.innerHTML = settingsDraft.customGroupsText.map((txt, idx) => `
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-extrabold text-blue-900 w-12 shrink-0">그룹 ${idx + 1}</span>
+              <input type="text" data-cg-idx="${idx}" value="${esc(txt)}" class="flex-1 px-2.5 py-1.5 rounded-lg border border-blue-300 bg-white text-xs font-mono font-bold" />
+              ${settingsDraft.customGroupsText.length > 1 ? `<button type="button" data-cg-del="${idx}" class="w-7 h-7 rounded-lg bg-red-50 text-red-600 border border-red-200 text-xs font-extrabold">✕</button>` : ""}
+            </div>
+          `).join("");
+
+          box.querySelectorAll("[data-cg-idx]").forEach((inp) => {
+            inp.addEventListener("input", () => {
+              settingsDraft.customGroupsText[Number(inp.getAttribute("data-cg-idx"))] = inp.value;
+            });
+          });
+          box.querySelectorAll("[data-cg-del]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              settingsDraft.customGroupsText.splice(Number(btn.getAttribute("data-cg-del")), 1);
+              renderRotationEditor();
+            });
+          });
+        }
+      }
+
+      function renderVersionHistoryList() {
+        const list = document.getElementById("versionHistoryList");
+        const activeVer = getActiveVersionForDate(selectedDate);
+        list.innerHTML = appData.historyVersions.map((v) => {
+          const isCur = v.effectiveDate === activeVer.effectiveDate;
+          const isBase = v.effectiveDate === BASE_DATE;
+          return `
+            <div class="p-2 rounded-xl border flex items-center justify-between gap-2 ${isCur ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-slate-900">
+                  ${v.effectiveDate}부터 (${v.workers.length}인 · ${v.processes.length}공정)
+                  ${isCur ? `<span class="text-blue-600">[현재 적용중]</span>` : ""}
+                </div>
+                <div class="text-[11px] text-slate-500 truncate">${esc(v.workers.join(", "))}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-ver-jump="${v.effectiveDate}" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">이동</button>
+                ${!isBase ? `<button type="button" data-ver-del="${v.effectiveDate}" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 border border-red-200 text-[11px] font-bold">삭제</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        list.querySelectorAll("[data-ver-jump]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.getElementById("settingsModal").classList.add("hidden");
+            selectDate(btn.getAttribute("data-ver-jump"));
+          });
+        });
+        list.querySelectorAll("[data-ver-del]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const targetEff = btn.getAttribute("data-ver-del");
+            openConfirm("기준일 버전 삭제", `${targetEff}부터 적용되던 명단·공정 버전을 삭제할까요?`, () => {
+              appData.historyVersions = appData.historyVersions.filter((v) => v.effectiveDate !== targetEff);
+              saveData(`${targetEff} 기준일 버전을 삭제했습니다.`);
+              renderSettingsInputs();
+            });
+          });
+        });
+      }
+
+      function saveSettingsVersion() {
+        if (!settingsDraft) return;
+        const effDate = settingsDraft.effectiveDate || selectedDate;
+        const procCount = settingsDraft.processes.length;
+
+        let validCustom = buildDefaultOddEvenGroups(procCount);
+        if (settingsDraft.rotationMode === "custom") {
+          const parsed = settingsDraft.customGroupsText.map((txt) =>
+            txt.split(",").map((s) => Number(s.trim())).filter((n) => !Number.isNaN(n))
+          );
+          const checked = validateCustomGroups(parsed, procCount);
+          if (!checked) {
+            showToast(`사용자 지정 그룹에 1~${procCount}번 공정을 중복/누락 없이 모두 입력해 주세요.`, "⚠️");
+            return;
+          }
+          validCustom = checked;
+        }
+
+        const cleanWorkers = settingsDraft.workers.map((w, i) => w.trim() || DEFAULT_WORKERS[i] || `작업자_${i + 1}`);
+        const cleanProcs = settingsDraft.processes.map((p, i) => p.trim() || DEFAULT_PROCS[i] || `공정_${i + 1}`);
+        const initOff = settingsDraft.startMode === "reset"
+          ? 0
+          : calculateInheritedOffset(effDate, cleanWorkers, cleanProcs);
+
+        const newVer = normalizeVersion({
+          effectiveDate: effDate,
+          workers: cleanWorkers,
+          processes: cleanProcs,
+          rotationMode: settingsDraft.rotationMode,
+          customGroups: validCustom,
+          initialOffset: initOff
+        }, effDate);
+
+        if (settingsDraft.startMode !== "reset" && appData.dayShiftAdjust[effDate]) {
+          delete appData.dayShiftAdjust[effDate];
+        }
+
+        const nextList = appData.historyVersions.filter((v) => v.effectiveDate !== effDate);
+        nextList.push(newVer);
+        nextList.sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+        appData.historyVersions = nextList;
+
+        document.getElementById("settingsModal").classList.add("hidden");
+        saveData(`${effDate} 기준 명단·공정을 저장했습니다.`);
+        selectDate(effDate);
+      }
+
+      // -----------------------------------------------------------------------
+      // 14. 카톡 공유 텍스트 복사 & 유틸
+      // -----------------------------------------------------------------------
+      function copyKakaoText() {
+        const sched = computeDaySchedule(selectedDate);
+        const lines = [
+          `📋 [공정 로테이션] ${formatKoDate(selectedDate)}`,
+          `• 근무조: ${sched.shift.label} (${sched.dayType === "regular" ? "정규" : sched.dayType === "off" ? "휴무" : "특근"})`
+        ];
+        if (!sched.isWorking) {
+          lines.push("• 오늘은 휴무일입니다.");
+        } else {
+          sched.workerOrderBySlot1.forEach((wIdx) => {
+            const ws = sched.workerStates[wIdx];
+            if (ws.status === "absent") {
+              lines.push(`- ${ws.origName}: 결원`);
+              return;
+            }
+            const seq = sched.workerSlots[wIdx].map((s, t) => {
+              if (!s || !s.procNum) return "-";
+              if (s.editType === "early_leave") return "조퇴";
+              return `${s.procNum}.${getDisplayProcName(selectedDate, s.procNum, sched.ver).displayName}`;
+            }).join(" → ");
+            lines.push(`- ${ws.activeName}: ${seq}`);
+          });
+        }
+        copyTextToClipboard(lines.join("\n"), "카톡 공유용 배정표가 복사되었습니다!");
+      }
+
+      function copyTextToClipboard(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg, "📋")).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast(successMsg, "📋");
+        } catch (e) {
+          showToast("복사에 실패했습니다.", "⚠️");
+        }
+        document.body.removeChild(ta);
+      }
+
+      let toastTimer = null;
+      function showToast(msg, icon) {
+        const el = document.getElementById("toast");
+        document.getElementById("toastIcon").textContent = icon || "✅";
+        document.getElementById("toastMsg").textContent = msg;
+        el.classList.remove("opacity-0", "pointer-events-none");
+        el.classList.add("opacity-100");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove("opacity-100");
+          el.classList.add("opacity-0", "pointer-events-none");
+        }, 2600);
+      }
+
+      function openConfirm(title, desc, onOk) {
+        document.getElementById("confirmTitle").textContent = title;
+        document.getElementById("confirmDesc").textContent = desc;
+        confirmCallback = onOk;
+        document.getElementById("confirmModal").classList.remove("hidden");
+      }
+
+      function selectDate(dateStr) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
+        selectedDate = dateStr;
+        calMonthDate = dateStr.slice(0, 7) + "-01";
+        renderAll();
+      }
+
+      // -----------------------------------------------------------------------
+      // 15. 이벤트 바인딩 & 오늘 날짜 자동 동기화
+      // -----------------------------------------------------------------------
+      function bindEvents() {
+        document.getElementById("btnPrevDay").addEventListener("click", () => selectDate(addDays(selectedDate, -1)));
+        document.getElementById("btnNextDay").addEventListener("click", () => selectDate(addDays(selectedDate, 1)));
+        document.getElementById("btnJumpToday").addEventListener("click", () => selectDate(getTodayStr()));
+        document.getElementById("btnJumpBase").addEventListener("click", () => {
+          const activeVer = getActiveVersionForDate(selectedDate);
+          selectDate(activeVer.effectiveDate);
+        });
+        document.getElementById("nativeDatePicker").addEventListener("change", (e) => {
+          if (e.target.value) selectDate(e.target.value);
+        });
+
+        document.getElementById("btnToggleCal").addEventListener("click", () => {
+          calOpen = !calOpen;
+          document.getElementById("calendarDrawer").classList.toggle("hidden", !calOpen);
+          document.getElementById("calArrow").textContent = calOpen ? "▲" : "▼";
+          if (calOpen) renderCalendar();
+        });
+        document.getElementById("btnCalPrev").addEventListener("click", () => {
+          const parts = calMonthDate.split("-").map(Number);
+          const d = new Date(Date.UTC(parts[0], parts[1] - 2, 1));
+          calMonthDate = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
+          renderCalendar();
+        });
+        document.getElementById("btnCalNext").addEventListener("click", () => {
+          const parts = calMonthDate.split("-").map(Number);
+          const d = new Date(Date.UTC(parts[0], parts[1], 1));
+          calMonthDate = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
+          renderCalendar();
+        });
+
+        document.getElementById("btnToggleLegend").addEventListener("click", () => {
+          legendOpen = !legendOpen;
+          document.getElementById("legendBody").classList.toggle("hidden", !legendOpen);
+          document.getElementById("legendArrow").textContent = legendOpen ? "▲" : "▼";
+        });
+
+        document.getElementById("btnClearHighlight").addEventListener("click", () => {
+          highlightedWorker = null;
+          renderAll();
+        });
+
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activeTab = btn.getAttribute("data-tab");
+            document.querySelectorAll(".tab-btn").forEach((b) => {
+              const isAct = b.getAttribute("data-tab") === activeTab;
+              b.className = isAct
+                ? "tab-btn px-3.5 py-2.5 rounded-t-xl text-xs font-extrabold border-b-2 border-blue-600 bg-white text-blue-700 whitespace-nowrap"
+                : "tab-btn px-3.5 py-2.5 rounded-t-xl text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 whitespace-nowrap";
+            });
+            renderAll();
+          });
+        });
+
+        document.getElementById("btnOpenSettings").addEventListener("click", openSettingsModal);
+        document.getElementById("btnCopyKakao").addEventListener("click", copyKakaoText);
+
+        // 공용 모달 닫기
+        document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.getElementById(btn.getAttribute("data-close-modal")).classList.add("hidden");
+          });
+        });
+
+        // 모달 1 (공정 고정)
+        document.getElementById("btnResetFixedDraft").addEventListener("click", () => {
+          if (!fixedDraft) return;
+          Object.keys(fixedDraft.procs).forEach((p) => {
+            fixedDraft.procs[p] = { mode: "rotate", subName: "", workerIdx: 0, tempName: "" };
+          });
+          document.getElementById("fixedDayNoteInput").value = "";
+          renderFixedModalBody();
+        });
+        document.getElementById("btnSaveFixedModal").addEventListener("click", saveFixedModal);
+
+        // 모달 2 (작업자 종일 상태)
+        document.querySelectorAll(".ws-choice-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!wsDraft) return;
+            wsDraft.choice = btn.getAttribute("data-ws-choice");
+            renderWsModalState();
+          });
+        });
+        document.getElementById("btnSaveWorkerStatus").addEventListener("click", saveWorkerStatus);
+
+        // 모달 3 (타임 개별 편집)
+        document.querySelectorAll(".slot-mode-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!slotDraft) return;
+            slotDraft.mode = btn.getAttribute("data-slot-mode");
+            renderSlotModalMode();
+          });
+        });
+        document.querySelectorAll(".swap-scope-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!slotDraft) return;
+            slotDraft.swapScope = btn.getAttribute("data-swap-scope");
+            renderSlotModalMode();
+          });
+        });
+        document.querySelectorAll(".manual-scope-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!slotDraft) return;
+            slotDraft.manualScope = btn.getAttribute("data-manual-scope");
+            renderSlotModalMode();
+          });
+        });
+        document.getElementById("slotManualProcSel").addEventListener("change", (e) => {
+          document.getElementById("slotCustomProcWrap").classList.toggle("hidden", e.target.value !== "custom");
+        });
+        document.getElementById("btnResetThisSlot").addEventListener("click", () => {
+          if (!slotDraft) return;
+          const { wIdx, tIdx } = slotDraft;
+          if (appData.slotEdits[selectedDate] && appData.slotEdits[selectedDate][wIdx]) {
+            delete appData.slotEdits[selectedDate][wIdx][tIdx];
+            if (Object.keys(appData.slotEdits[selectedDate][wIdx]).length === 0) {
+              delete appData.slotEdits[selectedDate][wIdx];
+            }
+          }
+          document.getElementById("slotEditModal").classList.add("hidden");
+          saveData("선택한 타임 칸을 초기화했습니다.");
+        });
+        document.getElementById("btnSaveSlotEdit").addEventListener("click", saveSlotEdit);
+
+        // 모달 4 (명단·공정 편집)
+        document.getElementById("settingsEffectiveDateInput").addEventListener("change", (e) => {
+          if (!settingsDraft || !e.target.value) return;
+          settingsDraft.effectiveDate = e.target.value;
+          updateSettingsEffectiveBanner();
+        });
+        document.querySelectorAll(".start-mode-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!settingsDraft) return;
+            settingsDraft.startMode = btn.getAttribute("data-start-mode");
+            updateSettingsEffectiveBanner();
+          });
+        });
+        document.getElementById("btnShiftWorkersOrder").addEventListener("click", () => {
+          if (!settingsDraft || settingsDraft.workers.length <= 1) return;
+          const first = settingsDraft.workers.shift();
+          settingsDraft.workers.push(first);
+          renderSettingsInputs();
+        });
+        document.getElementById("btnAddWorkerItem").addEventListener("click", () => {
+          if (!settingsDraft) return;
+          settingsDraft.workers.push(`작업자_${settingsDraft.workers.length + 1}`);
+          renderSettingsInputs();
+        });
+        document.getElementById("btnAddProcItem").addEventListener("click", () => {
+          if (!settingsDraft) return;
+          settingsDraft.processes.push(`공정_${settingsDraft.processes.length + 1}`);
+          settingsDraft.customGroupsText = buildDefaultOddEvenGroups(settingsDraft.processes.length).map((g) => g.join(", "));
+          renderSettingsInputs();
+        });
+        document.querySelectorAll(".rot-mode-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!settingsDraft) return;
+            settingsDraft.rotationMode = btn.getAttribute("data-rot-mode");
+            renderRotationEditor();
+          });
+        });
+        document.getElementById("btnAddCustomGroup").addEventListener("click", () => {
+          if (!settingsDraft) return;
+          settingsDraft.customGroupsText.push("");
+          renderRotationEditor();
+        });
+        document.getElementById("btnFlipShift").addEventListener("click", () => {
+          appData.config.shiftFlipped = !appData.config.shiftFlipped;
+          saveData("주간 2교대 기준 조를 반전했습니다.");
+          renderSettingsInputs();
+        });
+        document.getElementById("btnExportJsonCopy").addEventListener("click", () => {
+          copyTextToClipboard(JSON.stringify(appData, null, 2), "백업 JSON 데이터가 클립보드에 복사되었습니다.");
+        });
+        document.getElementById("btnToggleImportBox").addEventListener("click", () => {
+          document.getElementById("importJsonBox").classList.toggle("hidden");
+        });
+        document.getElementById("btnApplyImportJson").addEventListener("click", () => {
+          try {
+            const parsed = JSON.parse(document.getElementById("importJsonText").value);
+            appData = normalizeData(parsed);
+            document.getElementById("settingsModal").classList.add("hidden");
+            saveData("백업 JSON 데이터를 성공적으로 불러왔습니다.");
+          } catch (e) {
+            showToast("올바른 JSON 형식이 아닙니다.", "⚠️");
+          }
+        });
+        document.getElementById("btnAskFullReset").addEventListener("click", () => {
+          openConfirm("전체 초기화", "저장된 모든 기준일 버전 이력과 날짜별 편집 기록을 삭제하고 초기 상태로 복원할까요?", () => {
+            appData = createDefaultData();
+            document.getElementById("settingsModal").classList.add("hidden");
+            saveData("전체 초기값으로 복원되었습니다.");
+            selectDate(getTodayStr());
+          });
+        });
+        document.getElementById("btnSaveSettingsVersion").addEventListener("click", saveSettingsVersion);
+
+        // 확인 모달
+        document.getElementById("btnConfirmCancel").addEventListener("click", () => {
+          document.getElementById("confirmModal").classList.add("hidden");
+          confirmCallback = null;
+        });
+        document.getElementById("btnConfirmOk").addEventListener("click", () => {
+          document.getElementById("confirmModal").classList.add("hidden");
+          if (typeof confirmCallback === "function") confirmCallback();
+          confirmCallback = null;
+        });
+
+        // 백그라운드 복귀 및 자정 경과 시 오늘 날짜로 자동 갱신
+        let lastKnownToday = getTodayStr();
+        function checkAndSyncToday() {
+          const nowToday = getTodayStr();
+          if (nowToday !== lastKnownToday) {
+            lastKnownToday = nowToday;
+            selectDate(nowToday);
+            showToast(`오늘 날짜(${formatKoDate(nowToday)})로 자동 갱신되었습니다.`, "📅");
+          }
+        }
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") checkAndSyncToday();
+        });
+        window.addEventListener("pageshow", checkAndSyncToday);
+        window.addEventListener("focus", checkAndSyncToday);
+      }
+
+      // 초기 구동
+      bindEvents();
+      selectDate(getTodayStr());
+    })();
+  </script>
+</body>
+</html>
