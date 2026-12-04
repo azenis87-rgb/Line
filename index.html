@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공정 로테이션 스케줄표</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#1c2230;--mute:#6b7385;--line:#dfe2e8;--accent:#2455c3;--odd:#e3ecff;--even:#fff0d6;--ot:#d9480f;--off:#9aa0ac}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b1f29;--fg:#e8eaf0;--mute:#9aa3b5;--line:#2e3442;--accent:#7ea2ff;--odd:#22345e;--even:#4a3917;--ot:#ff8a50;--off:#6d7484}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Malgun Gothic",sans-serif}
+main{max-width:640px;margin:0 auto;padding:12px}
+h1{font-size:18px;margin:4px 0 10px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
+input[type=text],input[type=date]{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+.row{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.row>.grow{flex:1;text-align:center}
+.seg button{flex:1}
+button.on{background:var(--accent);border-color:var(--accent);color:var(--card);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center}
+th,td{border-bottom:1px solid var(--line);padding:7px 2px;overflow-wrap:anywhere}
+th{font-size:12px;color:var(--mute)}
+td.o{background:var(--odd)}td.e{background:var(--even)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.cal button{padding:6px 0;min-height:48px;font-size:13px}
+.cal button small{display:block;font-size:11px;color:var(--mute)}
+.cal button.ot small{color:var(--ot);font-weight:700}
+.cal button.off{opacity:.55}
+.cal button.sel{outline:2px solid var(--accent)}
+.who{width:100%;padding:4px 2px;font-size:13px}
+td small,.who small{display:block;font-size:11px}
+td.bad{outline:2px solid var(--ot);outline-offset:-2px}
+tr.cur .who,.card.edit{border-color:var(--accent)}
+input,select,textarea{font-size:16px}
+textarea{display:block;width:100%;margin-top:8px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font-family:inherit;resize:vertical}
+.note{height:36px;overflow:hidden;margin-bottom:6px;font-size:11px;text-align:left;overflow-wrap:anywhere;color:var(--ot)}
+.range{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:10px}
+select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+.wide{width:100%;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips .stop{color:var(--off);text-decoration:line-through}
+.week{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(112px,1fr);gap:6px;overflow-x:auto;padding-bottom:8px}
+.week .head{width:100%;margin-bottom:6px;font-size:13px}
+.week .head small{display:block;color:var(--mute)}
+.week .head.sel{border:2px solid var(--accent)}
+.wk{border:1px solid var(--line);border-radius:10px;padding:6px 3px;margin-bottom:6px;text-align:center;font-size:12px;height:76px;overflow:hidden;background:var(--card)}
+.wk b{display:block;font-size:14px}.wk small{display:block;color:var(--ot)}
+.wk.o{background:var(--odd)}.wk.e{background:var(--even)}.wk.mark{border:2px solid var(--ot)}
+em{display:inline-block;margin-top:2px;padding:0 6px;border-radius:99px;background:var(--ot);color:var(--card);font-size:11px;font-style:normal;font-weight:700}
+.mute{color:var(--mute);font-size:13px}
+.warn{color:var(--ot);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>공정 로테이션 스케줄표</h1>
+<div class="row seg" id="tabs"></div>
+<div id="view"></div>
+</main>
+<script>
+/*logic-start*/
+const DAY=864e5;
+const toNum=s=>Date.parse(s+'T00:00:00Z')/DAY;
+const toStr=n=>new Date(n*DAY).toISOString().slice(0,10);
+const dow=s=>new Date(s+'T00:00:00Z').getUTCDay();
+const typeOf=(s,types)=>types[s]||(dow(s)%6===0?'off':'reg');
+// 정규일만 순번이 누적되고, 특근은 직전 정규일 다음 순번부터 임시로 진행
+function rotationIndex(date,start,types){
+  if(date<start)return null;
+  let reg=0,ot=0;
+  for(let n=toNum(start),end=toNum(date);n<=end;n++){
+    const s=toStr(n),t=typeOf(s,types);
+    let idx=null;
+    if(t==='reg'){idx=reg++;ot=0}
+    else if(t==='ot'){idx=reg+ot++}
+    if(n===end)return idx;
+  }
+  return null;
+}
+// 반환: 4타임의 공정 위치(0부터). null이면 대기
+function slots(w,idx,P,W){
+  if(!P)return null;
+  const p=(w+idx)%Math.max(P,W);
+  if(p>=P)return null;
+  const g=[];for(let i=p%2;i<P;i+=2)g.push(i);
+  return [0,1,2,3].map(t=>g[((p>>1)+t)%g.length]);
+}
+// 그날의 변경(미근무, 대체, 고정, 타임별 지정, 미가동)을 자동 로테이션 위에 덮어씀
+// 작업자마다 하루 전체를 한 조(홀수/짝수)에서 진행하고, 원래 배정에서 바뀌는 칸을 최소화
+function combos(a,k){return !k?[[]]:a.length<k?[]:[...combos(a.slice(1),k-1).map(c=>[a[0],...c]),...combos(a.slice(1),k)]}
+function buildDay(W,P,st,day,near=[]){
+  // st: 작업자별 이날의 시작 순번
+  // near: 앞뒤 근무일의 배정 (작업자 순서별 4타임)
+  const off=day.off||{};
+  const live=id=>!off[id]&&P.some(p=>p.id===id);
+  const rows=W.map((w,i)=>{
+    const o=(day.w||{})[w.id]||{},auto=slots(0,st[i],P.length,W.length);
+    return {w,o,base:[0,1,2,3].map(t=>auto?P[auto[t]].id:null),cells:[null,null,null,null],moved:[]};
+  });
+  const used=[0,1,2,3].map(()=>new Set()),autos=[],fixed=new Set();
+  // 1) 고정과 직접 지정이 우선
+  rows.forEach(r=>{
+    const {o}=r;
+    if(o.leave&&!o.sub)return;
+    if(live(o.fix))fixed.add(o.fix);else autos.push(r);
+    r.manual=[0,1,2,3].map(t=>{
+      const c=(o.cells||{})[t],want=c==='-'?null:live(c)?c:live(o.fix)?o.fix:undefined;
+      if(want){r.cells[t]=want;used[t].add(want)}
+      return want!==undefined;
+    });
+  });
+  const ring=[0,1].map(g=>P.filter((p,i)=>i%2===g&&live(p.id)&&!fixed.has(p.id)).map(p=>p.id));
+  const home=r=>r.base[0]?P.findIndex(p=>p.id===r.base[0])%2:-1;
+  // 2) 하루 순서는 가동 공정을 번호순으로 순환. 작업자별 시작 위치만 고름
+  const solve=(g,ids,res,u)=>{
+    const list=ring[g],m=list.length;
+    const options=ids.map(i=>{
+      const r=autos[i],w=rows.indexOf(r);
+      const s=P.findIndex(p=>p.id===r.base[0]),gone=s>=0&&!ring[s%2].includes(r.base[0]);
+      let succ=null;
+      if(gone)for(let q=s+2,k=0;k<P.length&&!succ;k++,q+=2){if(q>=P.length)q=s%2;if(ring[s%2].includes(P[q].id))succ=P[q].id}
+      return list.map((_,j)=>{
+        let cost=0;
+        const cells=[0,1,2,3].map(t=>{
+          if(r.manual[t])return r.cells[t];
+          const c=list[(j+t)%m];
+          // 직접 지정과 겹치거나, 공정이 하나뿐이라 연속이 되면 대기
+          if(u[t].has(c)||(m===1&&t%2)){cost+=10000;return null}
+          // near[0](전날)과 겹치는 것을 가장 강하게 피함
+          cost+=(c!==r.base[t]?100:0)+near.reduce((s,d,k)=>s+(d[w][t]===c&&!(k&&gone)?(k?1000:5000):0),0);
+          return c;
+        });
+        // 시작 순번이 바뀌는 사람 수를 칸 수보다 우선해서 줄임
+        if(r.base[0]&&cells[0]!==r.base[0])cost+=600;
+        // 원래 시작 공정이 빠졌으면 번호순 다음 공정에서 시작 (9가 빠지면 1)
+        if(gone&&cells[0]!==succ)cost+=700;
+        return {j,cells,cost};
+      }).sort((x,y)=>x.cost-y.cost);
+    });
+    let best=Infinity,found=[];
+    const pick=[],taken=new Set();
+    const go=(k,cost)=>{
+      if(cost>=best)return;
+      if(k===ids.length){best=cost;found=pick.slice();return}
+      options[k].forEach(o=>{
+        if(taken.has(o.j))return;
+        taken.add(o.j);pick[k]=o.cells;go(k+1,cost+o.cost);taken.delete(o.j);
+      });
+    };
+    go(0,0);
+    ids.forEach((i,n)=>res[i]=found[n]);
+    return best;
+  };
+  const cache={};
+  const fill=plan=>{
+    const res=autos.map(r=>r.cells.slice());
+    let score=0;
+    [0,1].forEach(g=>{
+      const ids=plan.map((x,i)=>x===g?i:-1).filter(i=>i>=0),key=g+':'+ids;
+      if(!cache[key]){
+        const s=solve(g,ids,res,used.map(x=>new Set(x)));
+        cache[key]={s,ids,cells:ids.map(i=>res[i])};
+      }
+      const c=cache[key];score+=c.s;c.ids.forEach((i,n)=>res[i]=c.cells[n]);
+    });
+    plan.forEach((g,i)=>{
+      const r=autos[i],w=rows.indexOf(r);
+      if(g<0)score+=r.manual.filter(m=>!m).length*10000;
+      // 조를 옮기는 사람은 앞뒤 근무일에 그 조를 덜 한 사람으로
+      else if(g!==home(r))score+=near.filter(d=>d[w].some(c=>c&&P.findIndex(p=>p.id===c)%2===g)).length*300;
+    });
+    return {res,score};
+  };
+  // 인원이 넘치는 조에서 누가 옮기고 누가 대기할지 모든 경우를 비교
+  const homes=autos.map(home),members=[0,1].map(g=>homes.map((h,i)=>h===g?i:-1).filter(i=>i>=0));
+  const over=[0,1].map(g=>Math.max(0,members[g].length-ring[g].length));
+  let best=null;
+  combos(members[0],over[0]).forEach(a=>combos(members[1],over[1]).forEach(b=>{
+    const plan=homes.slice(),out=[...a,...b,...homes.map((h,i)=>h<0?i:-1).filter(i=>i>=0)];
+    out.forEach(i=>plan[i]=-1);
+    const space=[0,1].map(g=>ring[g].length-plan.filter(x=>x===g).length);
+    const n=Math.min(out.length,Math.max(0,space[0])+Math.max(0,space[1]));
+    combos(out,n).forEach(go=>{
+      const q=plan.slice(),s=space.slice();
+      go.forEach(i=>{const g=s[0]>0?0:1;q[i]=g;s[g]--});
+      const f=fill(q);if(!best||f.score<best.score)best=f;
+    });
+  }));
+  autos.forEach((r,i)=>r.cells=best.res[i]);
+  rows.forEach(r=>r.moved=r.cells.map((c,t)=>!!c&&c!==r.base[t]));
+  const check=[0,1,2,3].map(t=>{
+    const n={};rows.forEach(r=>{const c=r.cells[t];if(c)n[c]=(n[c]||0)+1});
+    return {dup:P.filter(p=>n[p.id]>1).map(p=>p.id),empty:P.filter(p=>!off[p.id]&&!n[p.id]).map(p=>p.id)};
+  });
+  return {rows,check};
+}
+// 다음 근무일 순번: 로테이션을 실제로 한 사람은 '실제 시작 공정의 다음', 나머지는 남는 순번
+function carry(rows,st,P,L){
+  const next=st.map(()=>null),taken=new Set();
+  const put=(i,v)=>{next[i]=v;taken.add(v)};
+  rows.forEach(({o,cells},i)=>{
+    const real=!o.fix&&!(o.leave&&!o.sub)&&!Object.values(o.cells||{}).some(Boolean)&&cells[0];
+    if(real)put(i,(P.findIndex(p=>p.id===cells[0])+1)%L);
+  });
+  st.forEach((s,i)=>{const v=(s+1)%L;if(next[i]===null&&!taken.has(v))put(i,v)});
+  st.forEach((s,i)=>{
+    if(next[i]!==null)return;
+    const free=[...Array(L).keys()].filter(v=>!taken.has(v));
+    put(i,free.find(v=>v%2===(s+1)%L%2)??free[0]);
+  });
+  return next;
+}
+// 미가동 공정 자리에 같은 홀짝 공정을 지정하면 그날은 두 공정의 순번을 맞바꿈
+function dayOrder(P,day){
+  const Q=P.slice(),off=day.off||{};
+  Object.entries(day.as||{}).forEach(([from,to])=>{
+    const a=Q.findIndex(p=>p.id===from),b=Q.findIndex(p=>p.id===to);
+    if(off[from]&&!off[to]&&a>=0&&b>=0&&a%2===b%2)[Q[a],Q[b]]=[Q[b],Q[a]];
+  });
+  return Q;
+}
+// 화면 표시용: 순번을 넘겨받은 공정은 원래(미가동) 공정으로 표시
+function shownId(day,id){
+  const off=(day||{}).off||{};
+  return Object.keys((day||{}).as||{}).find(f=>day.as[f]===id&&off[f]&&!off[id])||id;
+}
+// 시작일부터 차례로 계산. 특근은 이어서 진행하되 정규 순번에는 반영하지 않음
+function planRange(from,to,W,P,start,types,days){
+  const out={},L=Math.max(P.length,W.length,1);
+  let reg={st:W.map((_,i)=>i%L),cells:null},last=reg;
+  for(let n=toNum(start),end=toNum(to);n<=end;n++){
+    const date=toStr(n),t=typeOf(date,types);
+    if(t==='off')continue;
+    const cur=t==='reg'?reg:last,day=days[date]||{};
+    const changed=Object.values(day.off||{}).some(Boolean)||Object.values(day.w||{}).some(o=>o.fix||(o.leave&&!o.sub)||Object.values(o.cells||{}).some(Boolean));
+    const near=[];
+    if(changed){
+      if(cur.cells)near.push(cur.cells);
+      near.push(buildDay(W,P,cur.st.map(s=>(s+1)%L),{}).rows.map(x=>x.cells));
+    }
+    const Q=dayOrder(P,day),r=buildDay(W,Q,cur.st,day,near);
+    last={st:carry(r.rows,cur.st,Q,L),cells:r.rows.map(x=>x.cells)};
+    if(t==='reg')reg=last;
+    if(date>=from)out[date]=r;
+  }
+  return out;
+}
+const planDay=(date,W,P,start,types,days)=>planRange(date,date,W,P,start,types,days)[date]||null;
+const shifted=(P,{o,base,cells})=>{
+  const g=c=>P.findIndex(p=>p.id===c)%2;
+  return !o.fix&&!Object.values(o.cells||{}).some(Boolean)&&!!base[0]&&!!cells[0]&&g(base[0])!==g(cells[0]);
+};
+const pickSet=o=>{const r={};if(o.leave){r.leave=true;if(o.sub)r.sub=o.sub}if(o.fix)r.fix=o.fix;return r};
+// 직전 근무일(휴무 제외)
+function prevWork(date,start,types){
+  for(let k=1;k<=31;k++){const s=toStr(toNum(date)-k);if(s<start)return null;if(typeOf(s,types)!=='off')return s}
+  return null;
+}
+// 한 작업자의 미근무·대체·고정을 종료일까지 적용하고 적용한 날짜를 돌려줌
+function applyRange(id,from,to,withOt,types,days){
+  const src=pickSet(((days[from]||{}).w||{})[id]||{}),done=[];
+  for(let n=toNum(from)+1;n<=Math.min(toNum(to),toNum(from)+90);n++){
+    const s=toStr(n),t=typeOf(s,types);
+    if(t==='off'||(t==='ot'&&!withOt))continue;
+    const d=days[s]=days[s]||{};d.w=d.w||{};d.w[id]={...src};done.push(s);
+  }
+  return done;
+}
+// 전날의 미근무·대체·고정·미가동을 그대로 가져옴
+function copyDay(from,to,days){
+  const a=days[from]||{},w={};
+  Object.entries(a.w||{}).forEach(([id,o])=>{const s=pickSet(o);if(Object.keys(s).length)w[id]=s});
+  const memo=(days[to]||{}).memo;
+  days[to]={...(memo?{memo}:{}),w,off:{...(a.off||{})},as:{...(a.as||{})}};
+}
+/*logic-end*/
+const KEY='rotation-schedule-v1';
+const now=new Date();
+const today=new Date(now.getTime()-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const monday=toStr(toNum(today)-(dow(today)+6)%7);
+const mk=(n,suf)=>Array.from({length:n},(_,i)=>({name:(i+1)+suf,on:true}));
+let S={start:monday,types:{},workers:mk(9,'번 작업자'),procs:mk(9,'공정'),subs:[],day:{}};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.workers)S=v}catch(e){}
+let seq=0;
+const uid=()=>Date.now().toString(36)+(seq++).toString(36)+Math.random().toString(36).slice(2,6);
+S.subs=S.subs||[];S.day=S.day||{};
+[...S.workers,...S.procs,...S.subs].forEach(x=>x.id=x.id||uid());
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let tab='day',sel=today,armed='',editing='',until='',withOt=true,tempOpen=false,notice='';
+const NAMES={reg:'정규',ot:'특근',off:'휴무'};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const label=s=>`${+s.slice(5,7)}월 ${+s.slice(8)}일 (${'일월화수목금토'[dow(s)]})`;
+const typeButtons=()=>`<div class="row seg">${Object.keys(NAMES).map(k=>`<button data-type="${k}" class="${typeOf(sel,S.types)===k?'on':''}">${k==='reg'?'정규 근무':NAMES[k]}</button>`).join('')}</div>`;
+
+function schedule(){
+  const W=S.workers.filter(x=>x.on),P=S.procs.filter(x=>x.on),t=typeOf(sel,S.types);
+  if(sel<S.start)return `<div class="card mute">로테이션 시작일(${label(S.start)}) 이전 날짜입니다.</div>`;
+  if(t==='off')return '<div class="card">휴무일입니다.</div>';
+  if(!W.length||!P.length)return '<div class="card">설정에서 작업자와 공정을 추가하세요.</div>';
+  const idx=rotationIndex(sel,S.start,S.types),day=S.day[sel]||{},off=day.off||{};
+  const {rows,check}=planDay(sel,W,P,S.start,S.types,S.day);
+  const warn=W.length<P.length?`<p class="warn">작업자가 공정보다 ${P.length-W.length}명 적어 비는 공정이 생깁니다.</p>`:W.length>P.length?`<p class="warn">작업자가 더 많아 매일 ${W.length-P.length}명이 대기합니다.</p>`:'';
+  const pname=id=>esc((P.find(p=>p.id===shownId(day,id))||{}).name||'');
+  const table=`<div class="card"><p class="mute">작업자 이름을 누르면 이날의 상태를 바꿀 수 있습니다.</p><table><tr><th>작업자</th><th>1타임</th><th>2타임</th><th>3타임</th><th>4타임</th></tr>${rows.map((row)=>{
+    const {w,o,cells,moved}=row,go=shifted(P,row);
+    const sub=[...S.subs,...S.workers].find(x=>x.id===o.sub);
+    const who=o.leave?sub?`${esc(sub.name)}<small>${esc(w.name)} 미근무</small>`:`${esc(w.name)}<small>미근무</small>`:`${esc(w.name)}${o.fix?'<small>고정</small>':''}`;
+    const body=o.leave&&!sub?'<td colspan="4" class="warn">미근무</td>':cells.map((c,t)=>{
+      if(!c)return '<td class="mute">대기</td>';
+      const i=P.findIndex(p=>p.id===c),bad=check[t].dup.includes(c);
+      return `<td class="${i%2?'e':'o'} ${bad?'bad':''}">${pname(c)}${bad?'<small>중복</small>':moved[t]&&!go?'<small>변경</small>':''}</td>`}).join('');
+    return `<tr class="${editing===w.id?'cur':''}"><td><button class="who" data-edit="${w.id}">${who}${go?'<em>이동</em>':''}</button></td>${body}</tr>`}).join('')}</table></div>`;
+  const empty=check.some(c=>c.empty.length)?`<div class="card warn"><b>비어 있는 공정</b>${check.map((c,t)=>c.empty.length?`<div>${t+1}타임: ${c.empty.map(pname).join(', ')}</div>`:'').join('')}</div>`:'';
+  return tempPanel(W,P,day)+warn+table+editor(rows,P,day)+empty;
+}
+// 선택한 날짜에만 적용되는 공정 미가동 / 작업자 비활성
+function tempPanel(W,P,day){
+  const off=day.off||{},ws=day.w||{};
+  const stopped=P.filter(p=>off[p.id]).map(p=>esc(p.name)),away=W.filter(w=>(ws[w.id]||{}).leave).map(w=>esc(w.name));
+  const sum=[stopped.length?`미가동: ${stopped.join(', ')}`:'',away.length?`미근무: ${away.join(', ')}`:''].filter(Boolean).join(' / ');
+  const chip=(attr,x,isOff,word)=>`<button ${attr}="${x.id}" class="${isOff?'stop':''}">${esc(x.name)}${isOff?' '+word:''}</button>`;
+  return `<div class="card"><button class="wide" data-temp>임시 설정 (이날만) ${tempOpen?'▲':'▼'}</button>${sum?`<p class="warn">${sum}</p>`:''}${tempOpen?`
+  <p class="mute">누르면 켜짐 / 꺼짐이 바뀝니다. 대체 근무자와 고정 공정은 표에서 작업자 이름을 눌러 정합니다.</p>
+  <b>공정</b><div class="chips">${P.map(p=>chip('data-proc',p,off[p.id],'미가동')).join('')}</div>
+  ${P.map((p,i)=>{
+    if(!off[p.id])return '';
+    const cur=(day.as||{})[p.id]||'';
+    const cand=P.filter((q,j)=>j%2===i%2&&!off[q.id]&&!Object.entries(day.as||{}).some(([f,t])=>f!==p.id&&off[f]&&t===q.id));
+    return `<label class="row">${esc(p.name)} 순번에<select class="grow" data-as="${p.id}"><option value="">지정 안 함</option>${cand.map(q=>`<option value="${q.id}" ${cur===q.id?'selected':''}>${esc(q.name)}</option>`).join('')}</select></label>`}).join('')}
+  <p><b>작업자</b></p><div class="chips">${W.map(w=>chip('data-worker',w,(ws[w.id]||{}).leave,'미근무')).join('')}</div>`:''}
+  ${Object.keys(day).some(k=>k!=='memo')?`<p><button data-reset>${armed==='reset'?'정말 초기화':'이날 변경 전체 초기화'}</button></p>`:''}</div>`;
+}
+function editor(rows,P,day){
+  const r=rows.find(x=>x.w.id===editing);if(!r)return '';
+  const {w,o}=r;
+  const opt=(v,n,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${n}</option>`;
+  const procs=cur=>P.map(p=>opt(p.id,esc(p.name),cur)).join('');
+  const waiting=rows.filter(x=>x.w.id!==w.id&&!x.o.leave&&x.cells.every(c=>!c)).map(x=>x.w);
+  const used=rows.filter(x=>x.w.id!==w.id&&x.o.leave).map(x=>x.o.sub);
+  const cand=[...S.subs.filter(x=>x.on),...waiting].filter(x=>!used.includes(x.id));
+  return `<div class="card edit"><div class="row"><b class="grow">${esc(w.name)} · 이날 설정</b><button data-close>닫기</button></div>
+  <div class="row seg"><button data-leave="0" class="${o.leave?'':'on'}">근무</button><button data-leave="1" class="${o.leave?'on':''}">미근무</button></div>
+  ${o.leave?`<label class="row">대체 근무자<select class="grow" data-set="sub">${opt('','없음',o.sub||'')}${cand.map(x=>opt(x.id,esc(x.name),o.sub)).join('')}</select></label>${cand.length?'':'<p class="warn">설정에서 대체 근무자를 먼저 추가하세요.</p>'}`:''}
+  <label class="row">고정 공정<select class="grow" data-set="fix">${opt('','없음 (로테이션)',o.fix||'')}${procs(o.fix)}</select></label>
+  ${o.leave||o.fix?`<div class="range"><b>기간으로 적용</b><label class="row">종료일<input type="date" id="until" class="grow" min="${sel}" value="${until}"></label><label class="row"><input type="checkbox" id="withOt" ${withOt?'checked':''}>특근일에도 적용</label><button data-range>종료일까지 적용</button><p class="mute">미근무·대체 근무자·고정 공정을 적용하고 휴무일은 건너뜁니다. 해당 기간의 이 작업자 설정은 덮어씁니다.</p>${notice?`<p class="warn">${notice}</p>`:''}</div>`:''}
+  ${[0,1,2,3].map(t=>{const c=(o.cells||{})[t]||'';return `<label class="row">${t+1}타임<select class="grow" data-cell="${t}">${opt('','자동',c)}${opt('-','대기',c)}${procs(c)}</select></label>`}).join('')}</div>`;
+}
+// 이날 해당 작업자의 변경값 객체
+const override=()=>{const d=S.day[sel]=S.day[sel]||{};d.w=d.w||{};return d.w[editing]=d.w[editing]||{}};
+function copyButton(){
+  if(sel<S.start||typeOf(sel,S.types)==='off')return '';
+  const prev=prevWork(sel,S.start,S.types),d=prev&&S.day[prev];
+  const has=d&&(Object.values(d.off||{}).some(Boolean)||Object.values(d.w||{}).some(o=>Object.keys(pickSet(o)).length));
+  const btn=has?`<div class="row"><button data-copy="${prev}" class="grow">${armed==='copy'?'이날 설정을 덮어쓸까요? 한 번 더 누르기':`전날 설정 가져오기 · ${label(prev)}`}</button></div>`:'';
+  return btn+(notice?`<p class="mute">${notice}</p>`:'');
+}
+const memoOf=s=>(S.day[s]||{}).memo||'';
+const memoBox=()=>`<div class="card"><b>특이사항 메모</b><textarea id="memo" rows="3" placeholder="이날의 특이사항을 적어 주세요">${esc(memoOf(sel))}</textarea><p class="mute">입력하면 자동 저장됩니다.</p></div>`;
+function setMemo(v){const d=S.day[sel]=S.day[sel]||{};if(v.trim())d.memo=v;else delete d.memo;save()}
+function dayView(){
+  return `<div class="row"><button data-move="-1" aria-label="이전 날">◀</button><b class="grow">${label(sel)}</b><button data-move="1" aria-label="다음 날">▶</button></div>
+  <div class="row"><input type="date" id="pick" value="${sel}" class="grow"><button data-today>오늘</button></div>${typeButtons()}${copyButton()}${schedule()}${memoBox()}`;
+}
+function monthView(){
+  const first=sel.slice(0,8)+'01',y=+sel.slice(0,4),m=+sel.slice(5,7);
+  const days=new Date(Date.UTC(y,m,0)).getUTCDate();
+  let cells=[...'일월화수목금토'].map(d=>`<div class="mute">${d}</div>`).join('')+'<div></div>'.repeat(dow(first));
+  for(let i=0;i<days;i++){
+    const s=toStr(toNum(first)+i),t=typeOf(s,S.types);
+    cells+=`<button data-date="${s}" class="${t} ${s===sel?'sel':''}">${i+1}<small>${NAMES[t]}${memoOf(s)?' ✎':''}</small></button>`;
+  }
+  return `<div class="row"><button data-month="-1" aria-label="이전 달">◀</button><b class="grow">${y}년 ${m}월</b><button data-month="1" aria-label="다음 달">▶</button></div>
+  <div class="card"><div class="cal">${cells}</div></div><p class="mute">날짜를 누른 뒤 근무 유형을 선택하세요.</p><b>${label(sel)}</b>${typeButtons()}${schedule()}${memoBox()}`;
+}
+function list(key,title){
+  return `<div class="card"><b>${title}</b><p class="mute">체크를 끄면 잠시 제외됩니다. 위에서부터 1번 순서입니다.</p>${S[key].map((x,i)=>`<div class="row"><input type="checkbox" data-on="${key}:${i}" ${x.on?'checked':''} aria-label="사용"><input type="text" class="grow" data-name="${key}:${i}" value="${esc(x.name)}"><button data-del="${key}:${i}">${armed===key+':'+i?'정말 삭제':'삭제'}</button></div>`).join('')}<button data-add="${key}">+ 추가</button></div>`;
+}
+function setView(){
+  return `<div class="card"><b>로테이션 시작일</b><p class="mute">이날 1번 작업자가 1·3·5·7부터 시작합니다.</p><input type="date" id="start" value="${S.start}"></div>${list('workers','작업자')}${list('procs','공정')}${list('subs','대체 근무자')}<p class="mute">작업자·공정 구성이나 시작일을 바꾸면 지난 날짜의 표도 다시 계산됩니다. 데이터는 이 기기의 브라우저에만 저장됩니다.</p>`;
+}
+function weekView(){
+  const first=toStr(toNum(sel)-dow(sel)),dates=[...Array(7)].map((_,i)=>toStr(toNum(first)+i));
+  const W=S.workers.filter(x=>x.on),P=S.procs.filter(x=>x.on),plan=planRange(first,dates[6],W,P,S.start,S.types,S.day);
+  const md=s=>`${+s.slice(5,7)}/${+s.slice(8)}`;
+  const num=(c,s)=>c?P.findIndex(p=>p.id===shownId(S.day[s],c))+1:'-';
+  const cols=dates.map(s=>{
+    const t=typeOf(s,S.types),r=plan[s];
+    const order=x=>x.cells[0]?num(x.cells[0],s):999;
+    const cards=!r||!P.length?`<div class="wk none">${t==='off'?'휴무':'-'}</div>`:[...r.rows].sort((a,b)=>order(a)-order(b)).map(row=>{
+      const {w,o,cells}=row;
+      const sub=[...S.subs,...S.workers].find(x=>x.id===o.sub),away=o.leave&&!sub;
+      const name=o.leave&&sub?`${esc(w.name)}(대:${esc(sub.name)})`:esc(w.name);
+      const kind=away||!cells.some(Boolean)?'none':num(cells.find(Boolean),s)%2?'o':'e';
+      return `<div class="wk ${kind} ${o.leave||o.fix?'mark':''}">${name}<b>${away?'미근무':cells.some(Boolean)?cells.map(c=>num(c,s)).join('·'):'대기'}</b>${o.leave&&sub?'<small>미근무</small>':o.fix?'<small>고정</small>':shifted(P,row)?'<em>이동</em>':''}</div>`}).join('');
+    return `<div><button class="head ${s===sel?'sel':''}" data-goto="${s}">${md(s)}(${'일월화수목금토'[dow(s)]})<small>${NAMES[t]}</small></button>${memoOf(s)?`<div class="note">✎ ${esc(memoOf(s))}</div>`:'<div class="note empty"></div>'}${cards}</div>`;
+  }).join('');
+  const legend=P.map((p,i)=>`${i+1}=${esc(p.name)}`).join(' · ');
+  return `<style>${dates.some(memoOf)?'':'.note{display:none}'}</style><div class="row"><button data-move="-7">← 이전 주</button><b class="grow">${md(first)} ~ ${md(dates[6])}</b><button data-move="7">다음 주 →</button></div><p class="mute">날짜를 누르면 일간 화면으로 이동합니다. 옆으로 밀어서 보세요.</p><div class="week">${cols}</div><p class="mute">${legend}</p>`;
+}
+function render(){
+  document.getElementById('tabs').innerHTML=[['day','일간'],['week','주간'],['month','월간'],['set','설정']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('');
+  const old=document.querySelector&&document.querySelector('.week'),x=old?old.scrollLeft:null;
+  document.getElementById('view').innerHTML=tab==='day'?dayView():tab==='week'?weekView():tab==='month'?monthView():setView();
+  const box=document.querySelector&&document.querySelector('.week');
+  if(box){const cur=box.querySelector('.sel');box.scrollLeft=x??(cur?cur.parentNode.offsetLeft-box.offsetLeft:0)}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.del){if(armed===d.del){const[k,i]=d.del.split(':');S[k].splice(+i,1);armed=''}else armed=d.del}
+  else if('reset'in d){if(armed==='reset'){const memo=memoOf(sel);delete S.day[sel];if(memo)S.day[sel]={memo};armed='';editing=''}else armed='reset'}
+  else if(d.copy){
+    const had=Object.keys(S.day[sel]||{}).some(k=>k!=='memo');
+    if(had&&armed!=='copy')armed='copy';
+    else{copyDay(d.copy,sel,S.day);armed='';editing='';notice='전날 설정을 가져왔습니다.'}
+  }
+  else{
+    armed='';notice='';
+    if('range'in d){
+      if(until>sel){const n=applyRange(editing,sel,until,withOt,S.types,S.day).length;notice=n?`이후 근무일 ${n}일에 적용했습니다.`:'적용할 근무일이 없습니다.'}
+      else notice='선택한 날짜보다 뒤의 종료일을 고르세요.';
+    }
+    if(d.edit)editing=d.edit;
+    if('close'in d)editing='';
+    if('temp'in d)tempOpen=!tempOpen;
+    if(d.worker){
+      const x=S.day[sel]=S.day[sel]||{};x.w=x.w||{};const o=x.w[d.worker]=x.w[d.worker]||{};
+      o.leave=!o.leave;delete o.sub;delete o.fix;delete o.cells;
+    }
+    if(d.leave){const o=override();const was=o.leave;o.leave=d.leave==='1';if(!o.leave){delete o.sub;if(was)delete o.fix}}
+    if(d.proc){const x=S.day[sel]=S.day[sel]||{};x.off=x.off||{};x.off[d.proc]=!x.off[d.proc];if(!x.off[d.proc]&&x.as)delete x.as[d.proc]}
+    if(d.move||d.date||d.month||d.tab||'today'in d)editing='';
+    if(d.tab)tab=d.tab;
+    if(d.move)sel=toStr(toNum(sel)+ +d.move);
+    if('today'in d)sel=today;
+    if(d.date)sel=d.date;
+    if(d.goto){sel=d.goto;tab='day';editing=''}
+    if(d.month)sel=new Date(Date.UTC(+sel.slice(0,4),+sel.slice(5,7)-1+ +d.month,1)).toISOString().slice(0,10);
+    if(d.type)S.types[sel]=d.type;
+    if(d.add)S[d.add].push({name:(d.add==='subs'?'대체 ':'')+(S[d.add].length+1)+(d.add==='workers'?'번 작업자':d.add==='procs'?'공정':''),on:true,id:uid()});
+  }
+  save();render();
+});
+document.addEventListener('input',e=>{if(e.target.id==='memo')setMemo(e.target.value)});
+document.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset;
+  if(t.id==='memo'){setMemo(t.value);return}
+  notice='';
+  if(t.id==='until')until=t.value;
+  if(t.id==='withOt')withOt=t.checked;
+  if(t.id==='pick'&&t.value){sel=t.value;editing=''}
+  if(d.as){const x=S.day[sel]=S.day[sel]||{};x.as=x.as||{};if(t.value)x.as[d.as]=t.value;else delete x.as[d.as]}
+  if(d.set)override()[d.set]=t.value;
+  if(d.cell){const o=override();o.cells=o.cells||{};o.cells[d.cell]=t.value}
+  if(t.id==='start'&&t.value)S.start=t.value;
+  if(d.on){const[k,i]=d.on.split(':');S[k][i].on=t.checked}
+  if(d.name){const[k,i]=d.name.split(':');S[k][i].name=t.value.trim()||S[k][i].name;save();return}
+  save();render();
+});
+save();render();
+</script>
+</body>
+</html>
